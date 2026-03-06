@@ -1,0 +1,343 @@
+# Docker Compose for Benchy - Private Ethereum Network
+# This file orchestrates 5 Ethereum nodes: Alice, Bob, Cassandra, Driss, Elena
+# 3 validators (Alice, Bob, Cassandra) + 2 non-validators (Driss, Elena)
+
+version: "3.8" # Docker Compose version - 3.8 is stable and widely compatible
+
+# Define the Docker network that all nodes will use
+networks:
+  benchy-network:
+    driver: bridge # Bridge network allows containers to communicate by name
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16 # Custom subnet for predictable IPs (optional but helpful)
+
+# Define persistent volumes for blockchain data
+# Each node needs its own volume to store the blockchain state
+volumes:
+  alice-data:
+    driver: local
+  bob-data:
+    driver: local
+  cassandra-data:
+    driver: local
+  driss-data:
+    driver: local
+  elena-data:
+    driver: local
+
+services:
+  # ========================================================
+  # ALICE - Validator Node #1 (Geth)
+  # ========================================================
+  alice:
+    image: ethereum/client-go:latest # Geth - Go implementation of Ethereum
+    container_name: benchy-alice # Friendly name for Docker CLI commands
+    
+    # Network configuration
+    networks:
+      benchy-network:
+        ipv4_address: 172.20.0.10 # Fixed IP for predictable peering
+    
+    # Port mappings (host:container)
+    ports:
+      # P2P Discovery Port - Used for node discovery and peer-to-peer communication
+      # P2P protocol uses UDP for discovery and TCP for actual communication
+      - "8541:30303" # P2P port: external 8541 → container 30303
+      # RPC Port - Used for external clients to interact with the node
+      # Allows JSON-RPC calls like eth_getBalance, eth_sendTransaction, etc.
+      - "8001:8545"  # HTTP RPC port: external 8001 → container 8545
+    
+    # Environment variables passed to Geth
+    environment:
+      # Basic node configuration
+      GETH_IDENTITY: "Alice" # Node name in P2P network
+      GETH_NETWORKID: "31337" # Network ID (matches genesis)
+      GETH_HTTP: "true" # Enable HTTP RPC server
+      GETH_HTTP_ADDR: "0.0.0.0" # Listen on all interfaces (allows external connections)
+      GETH_HTTP_PORT: "8545" # HTTP RPC port inside container
+      GETH_HTTP_API: "eth,web3,net,admin,debug" # RPC APIs available
+      GETH_HTTP_CORSDOMAIN: "*" # Allow CORS from any origin (for testing)
+      GETH_WSAPI: "eth,web3,net,admin" # WebSocket APIs
+      GETH_WSPORT: "8546" # WebSocket port
+      GETH_CACHE: "1024" # Cache size in MB (for faster operations)
+      GETH_SYNCMODE: "full" # Full sync (download all blocks and verify)
+      GETH_VERBOSITY: "3" # Log level (0=silent, 1=error, 2=warn, 3=info, 4=debug)
+    
+    # Volume mounts
+    volumes:
+      # Genesis file - Read-only, shared by all nodes
+      - ./config/genesis.json:/genesis.json:ro
+      # Blockchain data - Persistent storage per node
+      - alice-data:/root/.ethereum
+      # Another option: Mount absolute path
+      # - ${PWD}/config/genesis.json:/genesis.json:ro
+      # - ${PWD}/.benchy-data/alice:/root/.ethereum
+    
+    # Command to run (overrides default entrypoint)
+    command:
+      - geth
+      # Initialize the node with our genesis file
+      # This creates the database and sets up the blockchain state
+      - --datadir=/root/.ethereum
+      - init
+      - /genesis.json
+    
+    # Restart policy
+    restart: unless-stopped # Restart if exits unexpectedly, unless manually stopped
+    
+    # Resource limits (optional but good practice)
+    deploy:
+      resources:
+        limits:
+          cpus: "1" # Max 1 CPU core
+          memory: 512M # Max 512MB memory
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8545"] # Check if RPC is responding
+      interval: 10s # Check every 10 seconds
+      timeout: 5s # Timeout after 5 seconds
+      retries: 3 # Fail after 3 failed checks
+      start_period: 30s # Wait 30s before first check
+
+  # ========================================================
+  # BOB - Validator Node #2 (Geth)
+  # ========================================================
+  # Same configuration as Alice, but different port/volume/IP
+  bob:
+    image: ethereum/client-go:latest
+    container_name: benchy-bob
+    
+    networks:
+      benchy-network:
+        ipv4_address: 172.20.0.11
+    
+    ports:
+      - "8542:30303"
+      - "8002:8545"
+    
+    environment:
+      GETH_IDENTITY: "Bob"
+      GETH_NETWORKID: "31337"
+      GETH_HTTP: "true"
+      GETH_HTTP_ADDR: "0.0.0.0"
+      GETH_HTTP_PORT: "8545"
+      GETH_HTTP_API: "eth,web3,net,admin,debug"
+      GETH_HTTP_CORSDOMAIN: "*"
+      GETH_WSAPI: "eth,web3,net,admin"
+      GETH_WSPORT: "8546"
+      GETH_CACHE: "1024"
+      GETH_SYNCMODE: "full"
+      GETH_VERBOSITY: "3"
+    
+    volumes:
+      - ./config/genesis.json:/genesis.json:ro
+      - bob-data:/root/.ethereum
+    
+    command:
+      - geth
+      - --datadir=/root/.ethereum
+      - init
+      - /genesis.json
+    
+    restart: unless-stopped
+    
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8545"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ========================================================
+  # CASSANDRA - Validator Node #3 (Nethermind)
+  # ========================================================
+  # Different client (.NET instead of Go) to test client diversity
+  cassandra:
+    image: nethermind/nethermind:latest # Nethermind - .NET implementation
+    container_name: benchy-cassandra
+    
+    networks:
+      benchy-network:
+        ipv4_address: 172.20.0.12
+    
+    ports:
+      - "8543:30303"
+      - "8003:8545"
+    
+    # Nethermind uses different environment variable structure
+    # It can read from NETHERMIND_ prefixed vars or from config file
+    environment:
+      # Core network settings
+      NETHERMIND_INITCONFIG_NETWORKID: "31337"
+      NETHERMIND_INITCONFIG_CHAINSPECPATH: "/chainspec.json" # Nethermind uses chainspec instead of genesis
+      
+      # Network interface configuration
+      NETHERMIND_INITCONFIG_AUTODATABASE: "true" # Auto-manage database
+      NETHERMIND_INITCONFIG_ISSTAKING: "true" # This node validates
+      
+      # HTTP RPC configuration
+      NETHERMIND_JSONRPCCONFIG_ENABLED: "true"
+      NETHERMIND_JSONRPCCONFIG_HOST: "0.0.0.0" # Listen on all interfaces
+      NETHERMIND_JSONRPCCONFIG_PORT: "8545"
+      NETHERMIND_JSONRPCCONFIG_ENABLEDMETHODS: "eth,web3,net,admin,debug" # Available methods
+      
+      # Node information
+      NETHERMIND_INITCONFIG_NODEDESCRIPTION: "Cassandra"
+      
+      # Sync settings
+      NETHERMIND_INITCONFIG_SYNCMODE: "Full" # Full sync like Geth
+    
+    volumes:
+      # Nethermind uses chainspec.json (Nethermind-native format converted from genesis.json)
+      # This prevents any compatibility issues and is Nethermind's preferred format
+      - ./config/chainspec.json:/chainspec.json:ro
+      # Blockchain data directory
+      - cassandra-data:/data
+    
+    # Nethermind doesn't need explicit init; it handles it internally
+    restart: unless-stopped
+    
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8545"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ========================================================
+  # DRISS - Non-Validator Node #1 (Geth)
+  # ========================================================
+  # Doesn't participate in block validation, just syncs chain
+  driss:
+    image: ethereum/client-go:latest
+    container_name: benchy-driss
+    
+    networks:
+      benchy-network:
+        ipv4_address: 172.20.0.13
+    
+    ports:
+      - "8544:30303"
+      - "8004:8545"
+    
+    environment:
+      GETH_IDENTITY: "Driss"
+      GETH_NETWORKID: "31337"
+      GETH_HTTP: "true"
+      GETH_HTTP_ADDR: "0.0.0.0"
+      GETH_HTTP_PORT: "8545"
+      GETH_HTTP_API: "eth,web3,net,admin,debug"
+      GETH_HTTP_CORSDOMAIN: "*"
+      GETH_WSAPI: "eth,web3,net,admin"
+      GETH_WSPORT: "8546"
+      GETH_CACHE: "1024"
+      GETH_SYNCMODE: "full"
+      GETH_VERBOSITY: "3"
+    
+    volumes:
+      - ./config/genesis.json:/genesis.json:ro
+      - driss-data:/root/.ethereum
+    
+    command:
+      - geth
+      - --datadir=/root/.ethereum
+      - init
+      - /genesis.json
+    
+    restart: unless-stopped
+    
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8545"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  # ========================================================
+  # ELENA - Non-Validator Node #2 (Geth)
+  # ========================================================
+  elena:
+    image: ethereum/client-go:latest
+    container_name: benchy-elena
+    
+    networks:
+      benchy-network:
+        ipv4_address: 172.20.0.14
+    
+    ports:
+      - "8545:30303"
+      - "8005:8545"
+    
+    environment:
+      GETH_IDENTITY: "Elena"
+      GETH_NETWORKID: "31337"
+      GETH_HTTP: "true"
+      GETH_HTTP_ADDR: "0.0.0.0"
+      GETH_HTTP_PORT: "8545"
+      GETH_HTTP_API: "eth,web3,net,admin,debug"
+      GETH_HTTP_CORSDOMAIN: "*"
+      GETH_WSAPI: "eth,web3,net,admin"
+      GETH_WSPORT: "8546"
+      GETH_CACHE: "1024"
+      GETH_SYNCMODE: "full"
+      GETH_VERBOSITY: "3"
+    
+    volumes:
+      - ./config/genesis.json:/genesis.json:ro
+      - elena-data:/root/.ethereum
+    
+    command:
+      - geth
+      - --datadir=/root/.ethereum
+      - init
+      - /genesis.json
+    
+    restart: unless-stopped
+    
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+        reservations:
+          cpus: "0.5"
+          memory: 256M
+    
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8545"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
