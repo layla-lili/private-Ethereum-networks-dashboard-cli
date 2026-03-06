@@ -129,21 +129,56 @@ export async function startNetwork(projectDir: string): Promise<void> {
 
   try {
     // Start Docker Compose
+    // Note: First run downloads images and can take 3-10 minutes depending on internet
     const { stdout, stderr } = await execAsync("docker-compose up -d", {
       cwd: projectDir,
-      timeout: 30000, // 30 second timeout for docker-compose up
+      timeout: 600000, // 10 minutes timeout for docker-compose up (includes image download)
     });
 
-    if (stderr && stderr.includes("error")) {
-      logger.error(`Docker Compose error: ${stderr}`);
-      throw new Error(`Docker Compose failed: ${stderr}`);
+    if (stderr) {
+      // Log stderr but don't fail on it - docker-compose outputs progress to stderr
+      logger.info(`Docker output: ${stderr.substring(0, 200)}`);
     }
 
-    logger.success("Docker Compose started");
-  } catch (error) {
-    throw new Error(
-      `Failed to start Docker Compose: ${error instanceof Error ? error.message : String(error)}`,
+    // Check if containers actually started
+    const psResult = await execAsync(
+      "docker-compose ps --services --filter status=running",
+      {
+        cwd: projectDir,
+        timeout: 10000,
+      },
     );
+
+    const runningServices = psResult.stdout
+      .trim()
+      .split("\n")
+      .filter((s) => s.length > 0);
+    if (runningServices.length < 5) {
+      throw new Error(
+        `Docker Compose started but only ${runningServices.length}/5 services are running. ` +
+          `Check with: docker-compose logs`,
+      );
+    }
+
+    logger.success("Docker Compose started successfully");
+  } catch (error) {
+    const errorMsg = error instanceof Error ? error.message : String(error);
+
+    // Provide helpful error messages
+    if (errorMsg.includes("cannot find docker")) {
+      throw new Error(
+        "Docker is not running. Please start Docker Desktop and try again.",
+      );
+    }
+
+    if (errorMsg.includes("Timeout")) {
+      throw new Error(
+        "Docker Compose startup timed out (10 minutes). This usually means image download failed. " +
+          "Check your internet connection and try: docker-compose pull",
+      );
+    }
+
+    throw new Error(`Failed to start Docker Compose: ${errorMsg}`);
   }
 }
 

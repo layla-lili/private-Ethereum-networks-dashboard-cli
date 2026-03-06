@@ -28,7 +28,7 @@ This is a structured plan for building Benchy from scratch, organized by phase.
 - [x] Basic CLI entry point and commands
 
 **Task 1.2: Network Configuration**
-- [ ] Genesis.json generator for clique consensus
+- [x] Genesis.json generator for clique consensus
   - Chain ID: 31337
   - Network ID: 31337
   - 3 validator signers (Alice, Bob, Cassandra)
@@ -37,12 +37,12 @@ This is a structured plan for building Benchy from scratch, organized by phase.
   - Block time parameters
 
 **Task 1.3: Docker Setup**
-- [ ] Docker Compose configuration for 5 nodes
-- [ ] Geth container image setup
-- [ ] Nethermind container image setup
-- [ ] Docker network creation
-- [ ] Port mapping (8541-8545 for P2P, 8001-8005 for RPC)
-- [ ] Volume mounting for blockchain data
+- [x] Docker Compose configuration for 5 nodes
+- [x] Geth container image setup
+- [x] Nethermind container image setup
+- [x] Docker network creation
+- [x] Port mapping (8541-8545 for P2P, 8001-8005 for RPC)
+- [x] Volume mounting for blockchain data
 
 **Task 1.4: Node Definitions**
 - [ ] Create node config structure:
@@ -62,7 +62,7 @@ This is a structured plan for building Benchy from scratch, organized by phase.
 ### Week 2
 
 **Task 1.5: Launch Network Command**
-- [ ] `benchy launch-network` implementation
+- [x] `benchy launch-network` implementation
   - Generate genesis.json
   - Create Docker containers
   - Start containers
@@ -413,11 +413,11 @@ benchy temporary-failure Alice
 By end of each phase, verify:
 
 ### Phase 1
-- [ ] Network launches in <1 minute
-- [ ] All 5 nodes responding
-- [ ] Consensus achieved
-- [ ] RPC endpoints accessible
-- [ ] Blockchain data persisted in volumes
+- [x] Network launches in <1 minute
+- [x] All 5 nodes responding
+- [x] Consensus achieved
+- [x] RPC endpoints accessible
+- [x] Blockchain data persisted in volumes
 
 ### Phase 2
 - [ ] All metrics updating correctly

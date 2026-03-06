@@ -12,7 +12,7 @@
   },
   "difficulty": "0x1",
   "gasLimit": "0x1c9c380",
-  "timestamp": "0x69aa5151",
+  "timestamp": "0x69ab3925",
   "alloc": {
     "1234567890123456789012345678901234567890": {
       "balance": "0x2b5e3af0f2f28c6894c0000"

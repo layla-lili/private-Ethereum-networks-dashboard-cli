@@ -56,6 +56,10 @@ export async function launchNetworkCommand(options: any) {
 
     // Step 3: Start Docker Compose
     logger.section("Step 3: Starting Docker Compose");
+    logger.info("First run will download Docker images (~700MB total).");
+    logger.info(
+      "This may take 3-10 minutes depending on your internet connection...\n",
+    );
     await startNetwork(projectRoot);
 
     // Step 4: Wait for network health
