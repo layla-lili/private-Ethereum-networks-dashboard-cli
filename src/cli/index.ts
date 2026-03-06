@@ -24,6 +24,10 @@ program
     "-c, --clients <types>",
     "client types: geth,nethermind (default: geth,geth,nethermind,geth,geth)",
   )
+  .option(
+    "-t, --timeout <seconds>",
+    "Max wait time for network health (default: 120)",
+  )
   .action(launchNetworkCommand);
 
 program
@@ -46,7 +50,7 @@ program
 program
   .command("stop")
   .description("Shutdown the entire network")
-  .option("-f, --force", "Force stop without confirmation")
+  .option("--clean", "Remove volumes (delete blockchain data)")
   .action(stopCommand);
 
 program
