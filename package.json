@@ -38,12 +38,10 @@
     "axios": "^1.6.5",
     "chalk": "^4.1.2",
     "commander": "^11.1.0",
-    "docker-cli-js": "^2.11.2",
     "dockerode": "^4.0.2",
     "dotenv": "^16.3.1",
     "ethers": "^6.9.1",
-    "table": "^6.8.1",
-    "web3": "^4.3.0"
+    "table": "^6.8.1"
   },
   "devDependencies": {
     "@types/jest": "^29.5.8",
