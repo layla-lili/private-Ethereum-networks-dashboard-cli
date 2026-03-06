@@ -8,11 +8,12 @@
     "clique": {
       "period": 2,
       "epoch": 30000
-    }
+    },
+    "terminalTotalDifficulty": 0
   },
   "difficulty": "0x1",
   "gasLimit": "0x1c9c380",
-  "timestamp": "0x69ab3925",
+  "timestamp": "0x69ab42c5",
   "alloc": {
     "1234567890123456789012345678901234567890": {
       "balance": "0x2b5e3af0f2f28c6894c0000"

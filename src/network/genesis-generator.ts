@@ -24,6 +24,7 @@ interface GenesisConfig {
     eip158Block: number;
     istanbul?: object;
     clique: CliqueConfig;
+    terminalTotalDifficulty: number;
   };
   difficulty: string;
   gasLimit: string;
@@ -69,6 +70,7 @@ export function generateGenesisConfig(): GenesisConfig {
         period: NETWORK_CONFIG.clique.period,
         epoch: NETWORK_CONFIG.clique.epoch,
       },
+      terminalTotalDifficulty: 0, // For Merge-ready networks, set to 0 to use PoS immediately
     },
     difficulty: NETWORK_CONFIG.difficulty,
     gasLimit: NETWORK_CONFIG.gasLimit,

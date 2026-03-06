@@ -75,13 +75,15 @@ services:
       # - ${PWD}/.benchy-data/alice:/root/.ethereum
     
     # Command to run (overrides default entrypoint)
+    # Run: geth init (if needed), then start geth server
+    entrypoint: /bin/sh
     command:
-      - geth
-      # Initialize the node with our genesis file
-      # This creates the database and sets up the blockchain state
-      - --datadir=/root/.ethereum
-      - init
-      - /genesis.json
+      - -c
+      - |
+        if [ ! -d /root/.ethereum/geth ]; then
+          geth --datadir=/root/.ethereum init /genesis.json
+        fi
+        exec geth --datadir=/root/.ethereum --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin --cache=1024 --syncmode=full --verbosity=3 --identity=Alice --networkid=31337
     
     # Restart policy
     restart: unless-stopped # Restart if exits unexpectedly, unless manually stopped
@@ -138,11 +140,14 @@ services:
       - ./config/genesis.json:/genesis.json:ro
       - bob-data:/root/.ethereum
     
+    entrypoint: /bin/sh
     command:
-      - geth
-      - --datadir=/root/.ethereum
-      - init
-      - /genesis.json
+      - -c
+      - |
+        if [ ! -d /root/.ethereum/geth ]; then
+          geth --datadir=/root/.ethereum init /genesis.json
+        fi
+        exec geth --datadir=/root/.ethereum --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin --cache=1024 --syncmode=full --verbosity=3 --identity=Bob --networkid=31337
     
     restart: unless-stopped
     
@@ -261,11 +266,14 @@ services:
       - ./config/genesis.json:/genesis.json:ro
       - driss-data:/root/.ethereum
     
+    entrypoint: /bin/sh
     command:
-      - geth
-      - --datadir=/root/.ethereum
-      - init
-      - /genesis.json
+      - -c
+      - |
+        if [ ! -d /root/.ethereum/geth ]; then
+          geth --datadir=/root/.ethereum init /genesis.json
+        fi
+        exec geth --datadir=/root/.ethereum --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin --cache=1024 --syncmode=full --verbosity=3 --identity=Driss --networkid=31337
     
     restart: unless-stopped
     
@@ -318,11 +326,14 @@ services:
       - ./config/genesis.json:/genesis.json:ro
       - elena-data:/root/.ethereum
     
+    entrypoint: /bin/sh
     command:
-      - geth
-      - --datadir=/root/.ethereum
-      - init
-      - /genesis.json
+      - -c
+      - |
+        if [ ! -d /root/.ethereum/geth ]; then
+          geth --datadir=/root/.ethereum init /genesis.json
+        fi
+        exec geth --datadir=/root/.ethereum --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin --cache=1024 --syncmode=full --verbosity=3 --identity=Elena --networkid=31337
     
     restart: unless-stopped
     

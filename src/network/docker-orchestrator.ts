@@ -87,6 +87,52 @@ export async function isDockerComposeInstalled(): Promise<boolean> {
 /**
  * Start the Docker Compose network
  */
+/**
+ * Helper function to wait for containers to be ready
+ */
+async function waitForContainers(
+  projectDir: string,
+  maxRetries: number = 10,
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      // Wait before checking (containers need time to initialize)
+      await new Promise((resolve) => setTimeout(resolve, 3000 * attempt)); // 3, 6, 9, 12... seconds
+
+      const checkResult = await execAsync(
+        "docker-compose ps --status running --quiet",
+        {
+          cwd: projectDir,
+          timeout: 5000,
+        },
+      );
+
+      const containerIds = checkResult.stdout
+        .trim()
+        .split("\n")
+        .filter((id) => id.length > 0);
+
+      if (containerIds.length >= 5) {
+        logger.success(`All 5 containers started successfully`);
+        return true;
+      }
+
+      logger.info(
+        `Attempt ${attempt}: ${containerIds.length}/5 containers running, waiting...`,
+      );
+    } catch (error) {
+      logger.info(
+        `Attempt ${attempt}: Still waiting for containers to initialize...`,
+      );
+    }
+  }
+
+  return false;
+}
+
+/**
+ * Start the Docker Compose network
+ */
 export async function startNetwork(projectDir: string): Promise<void> {
   logger.info("Starting Docker Compose...");
 
@@ -135,28 +181,37 @@ export async function startNetwork(projectDir: string): Promise<void> {
       timeout: 600000, // 10 minutes timeout for docker-compose up (includes image download)
     });
 
-    if (stderr) {
+    if (stderr && !stderr.includes("obsolete")) {
       // Log stderr but don't fail on it - docker-compose outputs progress to stderr
+      // (ignore "version is obsolete" warning)
       logger.info(`Docker output: ${stderr.substring(0, 200)}`);
     }
 
-    // Check if containers actually started
-    const psResult = await execAsync(
-      "docker-compose ps --services --filter status=running",
-      {
-        cwd: projectDir,
-        timeout: 10000,
-      },
-    );
+    // Wait for containers to initialize (with retries)
+    const allStarted = await waitForContainers(projectDir);
 
-    const runningServices = psResult.stdout
-      .trim()
-      .split("\n")
-      .filter((s) => s.length > 0);
-    if (runningServices.length < 5) {
+    if (!allStarted) {
+      // Check what's actually running
+      const psResult = await execAsync("docker-compose ps --services", {
+        cwd: projectDir,
+        timeout: 5000,
+      });
+
+      const allServices = psResult.stdout
+        .trim()
+        .split("\n")
+        .filter((s) => s.length > 0);
+      const statusResult = await execAsync("docker-compose ps", {
+        cwd: projectDir,
+        timeout: 5000,
+      });
+
+      logger.error("Container status:");
+      logger.error(statusResult.stdout);
+
       throw new Error(
-        `Docker Compose started but only ${runningServices.length}/5 services are running. ` +
-          `Check with: docker-compose logs`,
+        `Only some containers started. Expected 5, got output above. ` +
+          `Try: docker-compose logs`,
       );
     }
 
