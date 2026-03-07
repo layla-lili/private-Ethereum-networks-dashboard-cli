@@ -43,7 +43,7 @@ interface GenesisConfig {
 export function generateGenesisConfig(): GenesisConfig {
   // Get validator addresses for clique signer list
   const validators = getValidators();
-  const signers = validators.map((v) => v.address); // Without 0x prefix
+  const signers = validators.map((v) => v.address.replace(/^0x/, "")); // Remove 0x prefix
 
   // Create allocation entries for all nodes
   const alloc: Record<string, AllocationEntry> = {};

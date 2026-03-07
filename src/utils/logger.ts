@@ -29,4 +29,7 @@ export const logger = {
   table: (data: any) => {
     console.table(data);
   },
+  newline: () => {
+    console.log();
+  },
 };

@@ -11,6 +11,8 @@ export interface NodeConfig {
   rpcPort: number; // HTTP RPC port (8001-8005)
   address: string; // Ethereum address (no 0x prefix in genesis)
   privateKey: string; // Private key for signing (no 0x prefix)
+  rpc: string; // RPC endpoint (computed)
+  containerId: string; // Docker container ID (computed)
 }
 
 /**
@@ -25,9 +27,11 @@ export const NETWORK_NODES: NodeConfig[] = [
     p2pPort: 8541,
     rpcPort: 8001,
     // Address and private key for Alice (deterministic for testing)
-    address: "1234567890123456789012345678901234567890",
+    address: "0x1234567890123456789012345678901234567890",
     privateKey:
-      "1111111111111111111111111111111111111111111111111111111111111111",
+      "0x1111111111111111111111111111111111111111111111111111111111111111",
+    rpc: "http://localhost:8001",
+    containerId: "benchy-alice",
   },
   {
     name: "Bob",
@@ -35,9 +39,11 @@ export const NETWORK_NODES: NodeConfig[] = [
     isValidator: true,
     p2pPort: 8542,
     rpcPort: 8002,
-    address: "2234567890123456789012345678901234567890",
+    address: "0x2234567890123456789012345678901234567890",
     privateKey:
-      "2222222222222222222222222222222222222222222222222222222222222222",
+      "0x2222222222222222222222222222222222222222222222222222222222222222",
+    rpc: "http://localhost:8002",
+    containerId: "benchy-bob",
   },
   {
     name: "Cassandra",
@@ -45,9 +51,11 @@ export const NETWORK_NODES: NodeConfig[] = [
     isValidator: true,
     p2pPort: 8543,
     rpcPort: 8003,
-    address: "3234567890123456789012345678901234567890",
+    address: "0x3234567890123456789012345678901234567890",
     privateKey:
-      "3333333333333333333333333333333333333333333333333333333333333333",
+      "0x3333333333333333333333333333333333333333333333333333333333333333",
+    rpc: "http://localhost:8003",
+    containerId: "benchy-cassandra",
   },
   {
     name: "Driss",
@@ -55,9 +63,11 @@ export const NETWORK_NODES: NodeConfig[] = [
     isValidator: false,
     p2pPort: 8544,
     rpcPort: 8004,
-    address: "4234567890123456789012345678901234567890",
+    address: "0x4234567890123456789012345678901234567890",
     privateKey:
-      "4444444444444444444444444444444444444444444444444444444444444444",
+      "0x4444444444444444444444444444444444444444444444444444444444444444",
+    rpc: "http://localhost:8004",
+    containerId: "benchy-driss",
   },
   {
     name: "Elena",
@@ -65,9 +75,11 @@ export const NETWORK_NODES: NodeConfig[] = [
     isValidator: false,
     p2pPort: 8545,
     rpcPort: 8005,
-    address: "5234567890123456789012345678901234567890",
+    address: "0x5234567890123456789012345678901234567890",
     privateKey:
-      "5555555555555555555555555555555555555555555555555555555555555555",
+      "0x5555555555555555555555555555555555555555555555555555555555555555",
+    rpc: "http://localhost:8005",
+    containerId: "benchy-elena",
   },
 ];
 
