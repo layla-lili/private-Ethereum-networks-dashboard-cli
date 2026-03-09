@@ -31,7 +31,7 @@ function displayFormattedOutput(data: NetworkData): void {
 
     // Balance info
     logger.info(`ETH Balance:         ${node.balance.balanceEth} ETH`);
-    logger.info(`Address:             ${node.balance.address.slice(0, 10)}...`);
+    logger.info(`Address:             ${node.balance.address}`);
 
     // Mempool info
     logger.info(`Mempool (pending):   ${node.mempool.pending} transactions`);

@@ -75,6 +75,18 @@ export interface ScenarioResult {
       gasModel?: string;
       priorityCorrect?: boolean;
     };
+
+    // Scenario 0: Validator balance check
+    validators?: {
+      [key: string]: {
+        address: string;
+        balance: string;
+        block: number;
+        synced: boolean;
+      };
+    };
+    allHavePositiveBalance?: boolean;
+    allSynced?: boolean;
   };
   errors?: string[];
 }

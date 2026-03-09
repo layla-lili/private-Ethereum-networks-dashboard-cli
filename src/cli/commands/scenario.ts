@@ -1,4 +1,5 @@
 import { logger } from "../../utils/logger";
+import { Scenario0 } from "../../scenarios/scenario-0";
 import { Scenario1 } from "../../scenarios/scenario-1";
 import { Scenario2 } from "../../scenarios/scenario-2";
 import { Scenario3 } from "../../scenarios/scenario-3-erc20";
@@ -10,6 +11,7 @@ import { promisify } from "util";
 const execAsync = promisify(exec);
 
 const SCENARIO_DESCRIPTIONS = {
+  0: "Validator Balance Check",
   1: "Network Initialization & Validator Rewards",
   2: "Continuous Transfers (Alice → Bob every 10s)",
   3: "ERC20 Smart Contract Deployment",
@@ -220,8 +222,8 @@ export async function scenarioCommand(number: string, options: any) {
   try {
     const scenarioNum = parseInt(number);
 
-    if (isNaN(scenarioNum) || scenarioNum < 1 || scenarioNum > 4) {
-      logger.error("Scenario must be between 1 and 4");
+    if (isNaN(scenarioNum) || scenarioNum < 0 || scenarioNum > 4) {
+      logger.error("Scenario must be between 0 and 4");
       process.exit(1);
     }
 
@@ -233,6 +235,10 @@ export async function scenarioCommand(number: string, options: any) {
     let scenario: any;
 
     switch (scenarioNum) {
+      case 0:
+        // Scenario 0 does not require network preflight
+        scenario = new Scenario0();
+        break;
       case 1:
         await ensureScenarioNetworkReady(1);
         scenario = new Scenario1();
