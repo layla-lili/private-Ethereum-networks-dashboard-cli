@@ -9,6 +9,10 @@ import {
 } from "../../network/docker-orchestrator";
 import path from "path";
 import fs from "fs";
+import { exec } from "child_process";
+import { promisify } from "util";
+
+const execAsync = promisify(exec);
 
 /**
  * Launch the private Ethereum network
@@ -80,6 +84,24 @@ export async function launchNetworkCommand(options: any) {
     // Step 5: Display network status
     logger.section("Step 5: Network Status");
     await displayNetworkStatus();
+
+    // Step 6: Automatically bootstrap peer connections
+    logger.section("Step 6: Bootstrapping Peer Connections");
+    logger.info("Establishing peer mesh for consensus...\n");
+    try {
+      await execAsync("node connect-peers-fixed.js", {
+        cwd: projectRoot,
+        timeout: 60000,
+      });
+      logger.success("✓ Peer connections established");
+
+      // Give peers time to establish
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+    } catch (error) {
+      logger.warn(
+        `Peer bootstrap encountered an issue (non-fatal): ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
 
     // Final success message
     logger.header("✨ Network Launch Complete!");

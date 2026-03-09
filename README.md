@@ -16,6 +16,7 @@
 - [Technology Stack](#technology-stack) - Tools & languages
 - [Command Reference](#command-reference) - All commands
 - [Testing & Validation](#testing--validation) - Test procedures
+- [Documentation](#documentation) - Additional reading
 - [Resources & References](#resources--references) - Learning materials
 - [Roadmap](#roadmap) - Implementation phases
 - [Troubleshooting](#troubleshooting) - Common issues
@@ -829,43 +830,116 @@ Follow [TESTING.md](TESTING.md) for comprehensive manual testing procedures incl
 
 ## Roadmap
 
-### Phase 1: Core (Weeks 1-2)
-- [x] CLI scaffold with Commander.js
-- [x] Docker Compose setup for 5 nodes
-- [x] Genesis generation (clique consensus)
-- [x] Basic `launch-network` command
-- [x] Node info collection (`infos` command)
+### Current Status
 
-### Phase 2: Monitoring (Weeks 2-3)
-- [x] Block tracker
-- [x] Peer discovery visualization
-- [x] Balance tracker
-- [x] Mempool monitoring
-- [x] CPU/memory metrics via docker stats
+| Phase | Name | Status | Completion |
+|-------|------|--------|------------|
+| **Phase 1** | Core Infrastructure | ✅ COMPLETE | 100% - Network launches, 5 nodes, Docker working |
+| **Phase 2** | Monitoring | ✅ COMPLETE | 100% - `infos` command, real-time metrics |
+| **Phase 3** | Scenarios | ✅ COMPLETE | 100% - Scenarios 1-4, preflight guard, ethers v6 fixes |
+| **Phase 4** | Failure Injection | ⏳ VERIFY | 80% - Code ready, needs end-to-end validation |
+| **Phase 5A** | Documentation | 📋 PLANNED | 0% - ARCHITECTURE.md, TESTING.md, DEPLOYMENT.md |
+| **Phase 5B** | Code Quality | 📋 PLANNED | 0% - ESLint, Prettier, TypeScript strict |
+| **Phase 5C** | Testing | 📋 PLANNED | 0% - Unit, integration, E2E tests |
+| **Phase 6** | Advanced Features | 📋 PLANNED | 0% - Testnet, Dashboard, Metrics |
 
-### Phase 3: Scenarios (Weeks 3-4)
-- [ ] Scenario 1: Network initialization
-- [ ] Scenario 2: Continuous transfers
-- [ ] Scenario 3: ERC20 deployment
-- [ ] Scenario 4: Transaction race
-- [ ] Result validation & reporting
+### Phase Overview
 
-### Phase 4: Failure Injection (Week 4)
-- [ ] `temporary-failure` command
-- [ ] Container stop/restart logic
-- [ ] Blockchain resync monitoring
-- [ ] Recovery verification
+**✅ Phases 1-3: MVP COMPLETE** - The core tool is fully functional!
+- Launch private 5-node Ethereum networks
+- Monitor all nodes in real-time
+- Run automated transaction scenarios
+- All scenarios validated and working
 
-### Phase 5: Polish & Documentation
-- [ ] Web dashboard (optional)
-- [ ] Metrics export (JSON, CSV)
-- [ ] Performance benchmarking report
-- [ ] Comprehensive README & guides
+**⏳ Phase 4: NEEDS VERIFICATION** - Failure injection implemented but needs testing
+- `temporary-failure` command to stop/restart nodes
+- Monitor network recovery
+- Verify consensus maintained
 
-### Optional Phase: Testnet Support
-- [ ] Testnet node connection
-- [ ] Configuration management
-- [ ] Metrics adaptation for testnet
+**📋 Phase 5: POLISH & DOCUMENTATION** - Split into 3 concurrent sub-phases
+- **5A**: Move ARCHITECTURE.md to root, create TESTING.md & DEPLOYMENT.md, add API docs
+- **5B**: Set up ESLint, Prettier, TypeScript strict mode compliance
+- **5C**: Unit tests, integration tests, E2E scenario tests
+
+**📋 Phase 6: ADVANCED FEATURES** - Production hardening + extensibility
+- **Testnet Support** ⭐ (audit requirement!) - Connect to Goerli/Sepolia
+- **Web Dashboard** - React browser UI for monitoring
+- **Metrics Export** - Prometheus, CSV, Grafana integration
+- **Advanced Scenarios** - MEV, forks, high-frequency trading
+- **Consensus Variants** - PoW, PoS, IBFT support
+
+### Next Immediate Actions
+
+**PRIORITY 1** - Phase 4 Verification:
+- [ ] Run `benchy temporary-failure Alice` end-to-end test
+- [ ] Verify node stops cleanly (40 seconds)
+- [ ] Confirm re-sync after restart
+- [ ] Check network consensus maintained
+
+**PRIORITY 2** - Phase 5A (Documentation):
+- [ ] Move `learning/ARCHITECTURE.md` → `ARCHITECTURE.md` (root)
+- [ ] Create `TESTING.md` with manual & automated procedures
+- [ ] Create `DEPLOYMENT.md` for Docker & cloud setup
+- [ ] Add inline code comments (JSDoc style)
+
+**PRIORITY 3** - Phase 5B (Code Quality):
+- [ ] Configure ESLint
+- [ ] Configure Prettier
+- [ ] Enable TypeScript strict mode
+- [ ] Standardize error handling patterns
+- [ ] Standardize logging patterns
+
+**PRIORITY 4** - Phase 5C (Testing):
+- [ ] Add Jest + ts-jest configuration
+- [ ] Write utility function tests
+- [ ] Write CLI command integration tests
+- [ ] Write E2E scenario tests
+- [ ] Add Docker integration tests
+
+**PRIORITY 5** - Phase 6 (Testnet):
+- [ ] Design testnet connection mode
+- [ ] Implement Goerli/Sepolia support
+- [ ] Adapt scenarios for testnet
+- [ ] Add faucet integration
+
+### Detailed Phase Information
+
+For detailed task breakdowns and success criteria, see [ROADMAP.md](ROADMAP.md)
+
+---
+
+## Documentation
+
+Benchy has comprehensive documentation organized by purpose:
+
+### Core Documentation (Production)
+
+- **[README.md](README.md)** - This file, overview and quick start
+- **[learning/ARCHITECTURE.md](learning/ARCHITECTURE.md)** - Deep technical dive into system design, components, and data flow ⭐ **START HERE for developers**
+- **TESTING.md** - _(Coming in Phase 5A)_ - Manual validation guide and automated test procedures
+- **DEPLOYMENT.md** - _(Coming in Phase 5A)_ - Docker & cloud setup instructions
+
+### Learning Materials (Knowledge Base)
+
+Located in `learning/` directory for reference and onboarding:
+
+- **[learning/ARCHITECTURE.md](learning/ARCHITECTURE.md)** - Comprehensive system architecture, component breakdown, design decisions
+- **[learning/PHASE1_COMPLETE.md](learning/PHASE1_COMPLETE.md)** - Phase 1 completion notes
+- **[learning/PHASE1_PROGRESS.md](learning/PHASE1_PROGRESS.md)** - Phase 1 development progress tracking
+- **[learning/PHASE1_UPDATE.md](learning/PHASE1_UPDATE.md)** - Latest Phase 1 updates
+- **[learning/SETUP_COMPLETE.md](learning/SETUP_COMPLETE.md)** - Full setup completion checklist
+- **[learning/CHAINSPEC_GENERATOR_EXPLAINED.md](learning/CHAINSPEC_GENERATOR_EXPLAINED.md)** - Genesis configuration deep dive
+- **[learning/DOCKER_COMPOSE_EXPLAINED.md](learning/DOCKER_COMPOSE_EXPLAINED.md)** - Docker Compose setup explanation
+- **[learning/DOCKER_STARTUP_FIXES.md](learning/DOCKER_STARTUP_FIXES.md)** - Troubleshooting Docker issues
+- **[learning/LAUNCH_NETWORK_EXPLAINED.md](learning/LAUNCH_NETWORK_EXPLAINED.md)** - Network launch process explanation
+
+### Quick Navigation
+
+- **For First-Time Users**: Start with Quick Start section below, then review [ARCHITECTURE.md](learning/ARCHITECTURE.md)
+- **For Developers**: Read [learning/ARCHITECTURE.md](learning/ARCHITECTURE.md) for system design, then explore `src/` folder
+- **For DevOps/Deployment**: See DEPLOYMENT.md _(coming Phase 5A)_
+- **For Testing**: See TESTING.md _(coming Phase 5A)_
+- **For Troubleshooting**: See [#troubleshooting](#troubleshooting) section + learning materials
 
 ---
 

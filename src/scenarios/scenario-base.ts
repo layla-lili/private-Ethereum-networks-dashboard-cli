@@ -116,6 +116,7 @@ export abstract class ScenarioBase {
   ): Promise<any> {
     const provider = new ethers.JsonRpcProvider(rpcUrl);
     const startTime = Date.now();
+    let lastStatusCheck = 0;
 
     while (Date.now() - startTime < maxWait) {
       try {
@@ -128,6 +129,17 @@ export abstract class ScenarioBase {
         }
       } catch (error) {
         // Continue polling
+      }
+
+      // Every 30 seconds, log current status
+      const now = Date.now();
+      if (now - lastStatusCheck > 30000) {
+        const elapsed = Math.round((now - startTime) / 1000);
+        const status = await this.checkTransactionStatus(rpcUrl, txHash);
+        this.logger.info(
+          `  ⏳ Still waiting (${elapsed}s/${Math.round(maxWait / 1000)}s)... TX Status: ${status.status} - ${status.details}`,
+        );
+        lastStatusCheck = now;
       }
 
       await this.sleep(1000); // Check every 1 second
@@ -246,6 +258,46 @@ export abstract class ScenarioBase {
    */
   protected async sleep(ms: number): Promise<void> {
     return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  /**
+   * Check transaction status in the mempool or blockchain
+   */
+  protected async checkTransactionStatus(
+    rpcUrl: string,
+    txHash: string,
+  ): Promise<{ status: string; details: string }> {
+    try {
+      const provider = new ethers.JsonRpcProvider(rpcUrl);
+
+      // Check if transaction has been mined
+      const receipt = await provider.getTransactionReceipt(txHash);
+      if (receipt) {
+        return {
+          status: "mined",
+          details: `Block ${receipt.blockNumber}, Gas Used: ${receipt.gasUsed}`,
+        };
+      }
+
+      // Check if transaction is still pending
+      const tx = await provider.getTransaction(txHash);
+      if (tx) {
+        return {
+          status: "pending",
+          details: `In mempool, Gas Price: ${ethers.formatUnits(tx.gasPrice, "gwei")} Gwei`,
+        };
+      }
+
+      return {
+        status: "unknown",
+        details: "Not found in mempool or blockchain",
+      };
+    } catch (error) {
+      return {
+        status: "error",
+        details: `Failed to check status: ${error}`,
+      };
+    }
   }
 
   /**

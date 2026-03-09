@@ -1,6 +1,8 @@
 import { logger } from "../../utils/logger";
 import { Scenario1 } from "../../scenarios/scenario-1";
 import { Scenario2 } from "../../scenarios/scenario-2";
+import { Scenario3 } from "../../scenarios/scenario-3";
+import { Scenario4 } from "../../scenarios/scenario-4";
 import { ethers } from "ethers";
 import { exec } from "child_process";
 import { promisify } from "util";
@@ -106,62 +108,102 @@ async function ensureScenarioNetworkReady(scenarioNum: number): Promise<void> {
   const bobRpc = RPC.bob;
 
   try {
+    logger.info("Network preflight: checking validator health...");
+
     const [aliceBlock, bobBlock, alicePeers] = await Promise.all([
       getBlockNumber(aliceRpc),
       getBlockNumber(bobRpc),
       getPeerCount(aliceRpc),
     ]);
 
-    // Ensure validators are actively mining even if they look healthy
+    logger.info(
+      `  Alice: block #${aliceBlock}, Bob: block #${bobBlock}, Peers: ${alicePeers}`,
+    );
+
+    // Ensure validators are actively mining
+    logger.info("Network preflight: ensuring mining is enabled...");
     await Promise.all([startMining(aliceRpc), startMining(bobRpc)]);
-    await sleep(5000);
 
-    const [aliceAfter, bobAfter, peersAfter] = await Promise.all([
-      getBlockNumber(aliceRpc),
-      getBlockNumber(bobRpc),
-      getPeerCount(aliceRpc),
-    ]);
+    // Wait and check if network recovers naturally
+    logger.info(
+      "Network preflight: waiting for network to recover naturally (up to 30 seconds)...",
+    );
 
-    const chainAdvancing = aliceAfter > aliceBlock || bobAfter > bobBlock;
+    let recovered = false;
+    const naturalRecoveryStart = Date.now();
+    while (Date.now() - naturalRecoveryStart < 30000) {
+      await sleep(3000);
 
-    if (peersAfter > 0 && chainAdvancing) {
+      const [aliceAfter, bobAfter, peersAfter] = await Promise.all([
+        getBlockNumber(aliceRpc),
+        getBlockNumber(bobRpc),
+        getPeerCount(aliceRpc),
+      ]);
+
+      const chainAdvancing = aliceAfter > aliceBlock || bobAfter > bobBlock;
+
+      if (peersAfter > 0 && chainAdvancing) {
+        logger.success(
+          `✓ Network recovered naturally: peers=${peersAfter}, Alice #${aliceAfter}, Bob #${bobAfter}`,
+        );
+        recovered = true;
+        break;
+      }
+
+      const elapsed = Math.round((Date.now() - naturalRecoveryStart) / 1000);
       logger.info(
-        `Network preflight: peers connected and block production active (Alice #${aliceAfter}, Bob #${bobAfter})`,
+        `  Still waiting... (${elapsed}s) - Peers: ${peersAfter}, Alice #${aliceAfter}, Bob #${bobAfter}`,
       );
+    }
+
+    if (recovered) {
       return;
     }
 
+    // Natural recovery failed, need restart
     logger.warn(
-      "Network preflight: validators are stalled (no peer mesh or no new blocks). Running bootstrap...",
+      "Network preflight: natural recovery did not succeed. Performing restart and bootstrap...",
     );
 
     logger.info(
-      "Network preflight: restarting validator containers (Alice, Bob)",
+      "Network preflight: restarting validator containers (Alice, Bob)...",
     );
     await restartValidators();
 
+    logger.info("Network preflight: bootstrapping clique peer connections...");
     await bootstrapCliqueValidators();
 
+    // Wait for peer connections to establish
+    logger.info(
+      "Network preflight: waiting for peer mesh to establish (up to 20 seconds)...",
+    );
     const peerStart = Date.now();
     while (Date.now() - peerStart < 20000) {
       const peers = await getPeerCount(aliceRpc);
       if (peers > 0) {
+        logger.info(`  ✓ Peers connected: ${peers}`);
         break;
       }
       await sleep(1000);
     }
 
-    const start = Date.now();
-    const targetBlock = Math.max(aliceAfter, bobAfter, 1);
-    while (Date.now() - start < 30000) {
+    // Wait for block production to resume
+    logger.info(
+      "Network preflight: waiting for block production to resume (up to 30 seconds)...",
+    );
+    const blockProductionStart = Date.now();
+    const targetBlock = Math.max(aliceBlock, bobBlock, 1);
+    while (Date.now() - blockProductionStart < 30000) {
       const latestBlock = await getBlockNumber(aliceRpc);
       if (latestBlock > targetBlock) {
-        logger.success(
-          `Network preflight recovered: block production at #${latestBlock}`,
-        );
+        logger.success(`✓ Block production resumed: Alice #${latestBlock}`);
         return;
       }
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const elapsed = Math.round((Date.now() - blockProductionStart) / 1000);
+      logger.info(
+        `  Waiting for new blocks (${elapsed}s)... current: #${latestBlock}`,
+      );
+      await sleep(2000);
     }
 
     throw new Error(
@@ -200,11 +242,13 @@ export async function scenarioCommand(number: string, options: any) {
         scenario = new Scenario2();
         break;
       case 3:
-        logger.warn("Scenario 3 not yet implemented");
-        process.exit(0);
+        await ensureScenarioNetworkReady(3);
+        scenario = new Scenario3();
+        break;
       case 4:
-        logger.warn("Scenario 4 not yet implemented");
-        process.exit(0);
+        await ensureScenarioNetworkReady(4);
+        scenario = new Scenario4();
+        break;
       default:
         logger.error("Invalid scenario number");
         process.exit(1);

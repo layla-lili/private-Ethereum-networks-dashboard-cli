@@ -6,12 +6,16 @@ This is a structured plan for building Benchy from scratch, organized by phase.
 
 ## Timeline Overview
 
-- **Phase 1 (Week 1-2)**: Core Infrastructure - Docker + CLI skeleton
-- **Phase 2 (Week 2-3)**: Monitoring - Real-time node observation
-- **Phase 3 (Week 3-4)**: Scenarios - Automated test execution  
-- **Phase 4 (Week 4)**: Failure Injection - Chaos engineering
-- **Phase 5 (Week 5)**: Polish & Documentation
-- **Optional**: Web Dashboard, Testnet Support, Metrics Export
+- **Phase 1 (Week 1-2)**: Core Infrastructure - Docker + CLI skeleton ✅ COMPLETE
+- **Phase 2 (Week 2-3)**: Monitoring - Real-time node observation ✅ COMPLETE
+- **Phase 3 (Week 3-4)**: Scenarios - Automated test execution ✅ COMPLETE
+- **Phase 4 (Week 4)**: Failure Injection - Chaos engineering ⏳ NEEDS VERIFICATION
+- **Phase 5 (Week 5)**: Polish & Documentation (Split into 3 sub-phases)
+  - **5A**: Documentation (ARCHITECTURE.md, TESTING.md, DEPLOYMENT.md)
+  - **5B**: Code Quality (ESLint, Prettier, TypeScript strict mode)
+  - **5C**: Testing (Unit, integration, E2E tests)
+- **Phase 6**: Advanced Features - Testnet, Web Dashboard, Metrics Export
+- **Optional**: Additional Consensus Mechanisms
 
 ---
 
@@ -374,37 +378,95 @@ benchy temporary-failure Alice
 
 ---
 
-## Optional Features (After MVP)
+## Phase 6: Advanced Features & Optional Enhancements (After Phase 5)
 
-### Web Dashboard
-- [ ] React web interface
-- [ ] Real-time metrics graph
+**Goal**: Production hardening + extensibility + advanced use cases
+
+### Task 6.1: Testnet Support (Audit Requirement! ⭐)
+
+**Purpose**: Connect single node to Goerli/Sepolia testnet
+
+**Implementation:**
+- [ ] Testnet configuration (Goerli, Sepolia, Holesky)
+- [ ] Single node connection mode (not private network)
+- [ ] Adapt scenarios for testnet addresses
+- [ ] Faucet integration for test ETH
+- [ ] Adapt `infos` command for single node
+- [ ] Transaction scenarios on testnet
+
+**Commands:**
+```bash
+benchy connect-testnet goerli
+benchy infos                    # Shows single testnet node
+benchy scenario 1 --testnet     # Runs on testnet
+benchy disconnect-testnet
+```
+
+### Task 6.2: Web Dashboard (Optional)
+
+**Purpose**: Real-time browser-based monitoring
+
+**Implementation:**
+- [ ] React frontend
+- [ ] Real-time WebSocket updates
 - [ ] Network topology visualization
+- [ ] Block explorer view
 - [ ] Transaction history
-- [ ] Log viewer
+- [ ] Performance metrics graphs
+- [ ] Docker stats visualization
 
-### Testnet Support
-- [ ] Connect to Goerli / Sepolia
-- [ ] Running scenarios against testnet
-- [ ] Configuration management for different networks
-- [ ] Testnet faucet integration
+**Commands:**
+```bash
+benchy dashboard          # Starts web server on :3000
+benchy dashboard --port 5000
+```
 
-### Metrics Export
-- [ ] Export to Prometheus format
-- [ ] Grafana dashboard templates
+### Task 6.3: Metrics Export (Optional)
+
+**Purpose**: Export data for external analysis
+
+**Implementation:**
+- [ ] Prometheus format export
 - [ ] CSV export
-- [ ] Performance benchmarking reports
+- [ ] JSON export with history
+- [ ] Grafana dashboard templates
+- [ ] Performance report generation
 
-### Advanced Scenarios
-- [ ] Double-spending attempts
-- [ ] Fork and reorganization testing
-- [ ] High-frequency trading simulation
-- [ ] Contract stress testing
+**Commands:**
+```bash
+benchy export prometheus > metrics.txt
+benchy export csv > network-stats.csv
+benchy report performance
+```
 
-### Different Consensus
-- [ ] Proof-of-Work (Ethash)
-- [ ] Proof-of-Stake (Beacon Chain)
-- [ ] Other consensus mechanisms
+### Task 6.4: Advanced Scenarios (Optional)
+
+**Purpose**: Test complex network behaviors
+
+**Scenarios:**
+- [ ] Scenario 5: Double-spending attempts
+- [ ] Scenario 6: Chain fork & reorganization
+- [ ] Scenario 7: MEV/backrunning simulation
+- [ ] Scenario 8: High-frequency trading load test
+- [ ] Scenario 9: Smart contract stress test
+
+### Task 6.5: Different Consensus Mechanisms (Optional)
+
+**Purpose**: Benchmark different consensus algorithms
+
+**Configuration:**
+- [ ] Proof-of-Work (Ethash) setup
+- [ ] Proof-of-Stake (Beacon chain) simulation
+- [ ] IBFT 2.0 configuration
+- [ ] Comparison benchmarking
+
+---
+
+## Optional Features (Legacy - Kept for Reference)
+
+## Optional Features (Legacy - Kept for Reference)
+
+_(See Phase 6 above for current planning)_
 
 ---
 
@@ -420,28 +482,51 @@ By end of each phase, verify:
 - [x] Blockchain data persisted in volumes
 
 ### Phase 2
-- [ ] All metrics updating correctly
-- [ ] Infos command shows all data
-- [ ] No false positives in health checks
-- [ ] Logs accessible and readable
+- [x] All metrics updating correctly
+- [x] Infos command shows all data
+- [x] No false positives in health checks
+- [x] Logs accessible and readable
 
 ### Phase 3
-- [ ] All 4 scenarios complete successfully
-- [ ] Transactions mined and confirmed
-- [ ] Balances correct
-- [ ] Results reported clearly
+- [x] All 4 scenarios complete successfully
+- [x] Transactions mined and confirmed
+- [x] Balances correct
+- [x] Results reported clearly
+- [x] Preflight guard for network readiness
+- [x] ethers v6 bigint compatibility
 
 ### Phase 4
-- [ ] Node stops cleanly
-- [ ] Node restarts and re-syncs
-- [ ] Network consensus maintained
-- [ ] Other nodes unaffected
+- ⏳ Node stops cleanly (NEEDS VERIFICATION)
+- ⏳ Node restarts and re-syncs (NEEDS VERIFICATION)
+- ⏳ Network consensus maintained (NEEDS VERIFICATION)
+- ⏳ Other nodes unaffected (NEEDS VERIFICATION)
 
-### Phase 5
-- [ ] Code passes linting
-- [ ] All tests pass
-- [ ] Documentation complete
-- [ ] User can follow README and run project
+### Phase 5A: Documentation
+- [ ] ARCHITECTURE.md moved to root (currently in learning/)
+- [ ] TESTING.md created (manual + automated procedures)
+- [ ] DEPLOYMENT.md created (Docker & cloud setup)
+- [ ] Inline code comments added
+- [ ] API documentation complete
+
+### Phase 5B: Code Quality
+- [ ] ESLint configuration + rules
+- [ ] Prettier code formatting
+- [ ] TypeScript strict mode enabled
+- [ ] Error handling standardized
+- [ ] Logging standardized
+
+### Phase 5C: Testing
+- [ ] Unit tests for utilities
+- [ ] Integration tests for CLI commands
+- [ ] Docker integration tests
+- [ ] End-to-end scenario tests
+- [ ] Error handling edge cases
+- [ ] All tests passing in CI
+
+### Phase 5 (Overall)
+- ⏳ Production-ready code (IN PROGRESS)
+- ⏳ Comprehensive documentation (IN PROGRESS)
+- ⏳ Easy to use and extend (IN PROGRESS)
 
 ---
 
@@ -514,6 +599,28 @@ curl http://localhost:8001 \
   -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","method":"eth_getBalance","params":["0x...",\"latest\"],"id":1}'
 ```
+
+---
+
+## Completion Summary
+
+| Phase | Status | Tasks Complete | Priority |
+|-------|--------|-----------------|----------|
+| Phase 1 | ✅ DONE | 10/10 | - |
+| Phase 2 | ✅ DONE | 13/13 | - |
+| Phase 3 | ✅ DONE | 18/18 | - |
+| Phase 4 | ⏳ VERIFY | 4/4 tasks implemented, needs testing | HIGH |
+| Phase 5A | ⏳ IN PROGRESS | 0/5 | HIGH |
+| Phase 5B | ⏳ IN PROGRESS | 0/5 | HIGH |
+| Phase 5C | ⏳ IN PROGRESS | 0/5 | HIGH |
+| Phase 6 | 📋 PLANNED | - | MEDIUM |
+
+**NEXT IMMEDIATE STEPS:**
+1. ✅ Phase 4 verification (test `temporary-failure` end-to-end)
+2. 🔴 Phase 5A: Create TESTING.md and DEPLOYMENT.md, move ARCHITECTURE.md
+3. 🔴 Phase 5B: Set up ESLint, Prettier, TypeScript strict mode
+4. 🔴 Phase 5C: Build comprehensive test suite
+5. 📋 Phase 6: Testnet support (audit requirement!)
 
 ---
 
