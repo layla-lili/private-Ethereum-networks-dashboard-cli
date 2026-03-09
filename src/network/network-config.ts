@@ -18,6 +18,9 @@ export interface NodeConfig {
 /**
  * Network node definitions
  * 3 validators (Alice, Bob, Cassandra) + 2 non-validators (Driss, Elena)
+ *
+ * Private keys are used for transaction signing
+ * Addresses are derived from the private keys using Ethereum's secp256k1 elliptic curve
  */
 export const NETWORK_NODES: NodeConfig[] = [
   {
@@ -26,8 +29,8 @@ export const NETWORK_NODES: NodeConfig[] = [
     isValidator: true,
     p2pPort: 8541,
     rpcPort: 8001,
-    // Address and private key for Alice (deterministic for testing)
-    address: "0x1234567890123456789012345678901234567890",
+    // Address derived from private key using secp256k1
+    address: "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A",
     privateKey:
       "0x1111111111111111111111111111111111111111111111111111111111111111",
     rpc: "http://localhost:8001",
@@ -39,7 +42,7 @@ export const NETWORK_NODES: NodeConfig[] = [
     isValidator: true,
     p2pPort: 8542,
     rpcPort: 8002,
-    address: "0x2234567890123456789012345678901234567890",
+    address: "0x1563915e194D8CfBA1943570603F7606A3115508",
     privateKey:
       "0x2222222222222222222222222222222222222222222222222222222222222222",
     rpc: "http://localhost:8002",
@@ -51,7 +54,7 @@ export const NETWORK_NODES: NodeConfig[] = [
     isValidator: true,
     p2pPort: 8543,
     rpcPort: 8003,
-    address: "0x3234567890123456789012345678901234567890",
+    address: "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB",
     privateKey:
       "0x3333333333333333333333333333333333333333333333333333333333333333",
     rpc: "http://localhost:8003",
@@ -63,7 +66,7 @@ export const NETWORK_NODES: NodeConfig[] = [
     isValidator: false,
     p2pPort: 8544,
     rpcPort: 8004,
-    address: "0x4234567890123456789012345678901234567890",
+    address: "0x7564105E977516C53bE337314c7E53838967bDaC",
     privateKey:
       "0x4444444444444444444444444444444444444444444444444444444444444444",
     rpc: "http://localhost:8004",
@@ -75,7 +78,7 @@ export const NETWORK_NODES: NodeConfig[] = [
     isValidator: false,
     p2pPort: 8545,
     rpcPort: 8005,
-    address: "0x5234567890123456789012345678901234567890",
+    address: "0xe1fAE9b4fAB2F5726677ECfA912d96b0B683e6a9",
     privateKey:
       "0x5555555555555555555555555555555555555555555555555555555555555555",
     rpc: "http://localhost:8005",
@@ -99,8 +102,8 @@ export const NETWORK_CONFIG = {
   gasPrice: "0x1", // Minimum gas price
   difficulty: "0x1", // Ignored in clique, but required
   // Initial balance per account (in wei)
-  // 50 ETH = 50 * 10^18 wei = 0x2b5e3af0f2f28c6894c0000
-  initialBalance: "0x2b5e3af0f2f28c6894c0000",
+  // 50 ETH = 50 * 10^18 wei = 0x2b5e3af16b1880000
+  initialBalance: "0x2b5e3af16b1880000",
   // Timestamp for genesis block
   timestamp: Math.floor(Date.now() / 1000),
 };

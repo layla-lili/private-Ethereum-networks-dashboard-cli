@@ -1,6 +1,11 @@
 import { logger } from "../../utils/logger";
 import { Scenario1 } from "../../scenarios/scenario-1";
 import { Scenario2 } from "../../scenarios/scenario-2";
+import { ethers } from "ethers";
+import { exec } from "child_process";
+import { promisify } from "util";
+
+const execAsync = promisify(exec);
 
 const SCENARIO_DESCRIPTIONS = {
   1: "Network Initialization & Validator Rewards",
@@ -8,6 +13,166 @@ const SCENARIO_DESCRIPTIONS = {
   3: "ERC20 Smart Contract Deployment",
   4: "Transaction Race Condition",
 };
+
+const RPC = {
+  alice: "http://localhost:8001",
+  bob: "http://localhost:8002",
+  cassandra: "http://localhost:8003",
+  driss: "http://localhost:8004",
+  elena: "http://localhost:8005",
+};
+
+const DOCKER_IP = {
+  alice: "172.20.0.10",
+  bob: "172.20.0.11",
+  cassandra: "172.20.0.12",
+  driss: "172.20.0.13",
+  elena: "172.20.0.14",
+};
+
+async function getBlockNumber(rpcUrl: string): Promise<number> {
+  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  return provider.getBlockNumber();
+}
+
+async function getPeerCount(rpcUrl: string): Promise<number> {
+  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  const result = await provider.send("net_peerCount", []);
+  return parseInt(result, 16);
+}
+
+async function getEnode(rpcUrl: string): Promise<string> {
+  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  const nodeInfo = await provider.send("admin_nodeInfo", []);
+  return nodeInfo.enode;
+}
+
+function toDockerEnode(enode: string, dockerIp: string): string {
+  return enode.replace(/@[^:]+:30303/, `@${dockerIp}:30303`);
+}
+
+async function addPeer(rpcUrl: string, enode: string): Promise<void> {
+  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  await provider.send("admin_addPeer", [enode]);
+}
+
+async function startMining(rpcUrl: string): Promise<void> {
+  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  await provider.send("miner_start", []);
+}
+
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function bootstrapCliqueValidators(): Promise<void> {
+  const [aliceEnodeRaw, bobEnodeRaw] = await Promise.all([
+    getEnode(RPC.alice),
+    getEnode(RPC.bob),
+  ]);
+
+  const aliceEnodeDocker = toDockerEnode(aliceEnodeRaw, DOCKER_IP.alice);
+  const bobEnodeDocker = toDockerEnode(bobEnodeRaw, DOCKER_IP.bob);
+
+  await Promise.all([
+    addPeer(RPC.alice, bobEnodeDocker),
+    addPeer(RPC.bob, aliceEnodeDocker),
+  ]);
+
+  await Promise.all([startMining(RPC.alice), startMining(RPC.bob)]);
+}
+
+async function restartValidators(): Promise<void> {
+  await execAsync("docker restart benchy-alice benchy-bob", {
+    cwd: process.cwd(),
+    timeout: 120000,
+  });
+
+  const start = Date.now();
+  while (Date.now() - start < 45000) {
+    try {
+      await Promise.all([getBlockNumber(RPC.alice), getBlockNumber(RPC.bob)]);
+      return;
+    } catch {
+      await sleep(1500);
+    }
+  }
+
+  throw new Error("Validator RPC endpoints did not recover after restart");
+}
+
+async function ensureScenarioNetworkReady(scenarioNum: number): Promise<void> {
+  const aliceRpc = RPC.alice;
+  const bobRpc = RPC.bob;
+
+  try {
+    const [aliceBlock, bobBlock, alicePeers] = await Promise.all([
+      getBlockNumber(aliceRpc),
+      getBlockNumber(bobRpc),
+      getPeerCount(aliceRpc),
+    ]);
+
+    // Ensure validators are actively mining even if they look healthy
+    await Promise.all([startMining(aliceRpc), startMining(bobRpc)]);
+    await sleep(5000);
+
+    const [aliceAfter, bobAfter, peersAfter] = await Promise.all([
+      getBlockNumber(aliceRpc),
+      getBlockNumber(bobRpc),
+      getPeerCount(aliceRpc),
+    ]);
+
+    const chainAdvancing = aliceAfter > aliceBlock || bobAfter > bobBlock;
+
+    if (peersAfter > 0 && chainAdvancing) {
+      logger.info(
+        `Network preflight: peers connected and block production active (Alice #${aliceAfter}, Bob #${bobAfter})`,
+      );
+      return;
+    }
+
+    logger.warn(
+      "Network preflight: validators are stalled (no peer mesh or no new blocks). Running bootstrap...",
+    );
+
+    logger.info(
+      "Network preflight: restarting validator containers (Alice, Bob)",
+    );
+    await restartValidators();
+
+    await bootstrapCliqueValidators();
+
+    const peerStart = Date.now();
+    while (Date.now() - peerStart < 20000) {
+      const peers = await getPeerCount(aliceRpc);
+      if (peers > 0) {
+        break;
+      }
+      await sleep(1000);
+    }
+
+    const start = Date.now();
+    const targetBlock = Math.max(aliceAfter, bobAfter, 1);
+    while (Date.now() - start < 30000) {
+      const latestBlock = await getBlockNumber(aliceRpc);
+      if (latestBlock > targetBlock) {
+        logger.success(
+          `Network preflight recovered: block production at #${latestBlock}`,
+        );
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+
+    throw new Error(
+      "Bootstrap completed but no blocks were produced within 30 seconds",
+    );
+  } catch (error) {
+    throw new Error(
+      `Scenario ${scenarioNum} preflight failed: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
+}
 
 export async function scenarioCommand(number: string, options: any) {
   try {
@@ -27,9 +192,11 @@ export async function scenarioCommand(number: string, options: any) {
 
     switch (scenarioNum) {
       case 1:
+        await ensureScenarioNetworkReady(1);
         scenario = new Scenario1();
         break;
       case 2:
+        await ensureScenarioNetworkReady(2);
         scenario = new Scenario2();
         break;
       case 3:

@@ -31,7 +31,7 @@ services:
   # ALICE - Validator Node #1 (Geth)
   # ========================================================
   alice:
-    image: ethereum/client-go:latest # Latest Geth - Clique consensus works with validators in genesis
+    image: ethereum/client-go:v1.13.14 # Use stable Geth v1.13.x with Clique support
     container_name: benchy-alice # Friendly name for Docker CLI commands
     
     # Network configuration
@@ -68,11 +68,17 @@ services:
     volumes:
       # Genesis file - Read-only, shared by all nodes
       - ./config/genesis.json:/genesis.json:ro
+      # Keystores for account unlocking
+      - ./config/keystores:/root/.ethereum/keystore:ro
+      # Empty password file for Geth account unlock
+      - ./.geth-empty-password:/.geth-empty-password:ro
       # Blockchain data - Persistent storage per node
       - alice-data:/root/.ethereum
     
     # Command to run (overrides default entrypoint)
-    # Geth will automatically seal blocks if it's a validator in the genesis extradata
+    # Enable Clique consensus with block sealing
+    # Account is unlocked but mining is NOT started (--mine removed)
+    # Mining will be controlled by connect-peers.js after peers are established
     entrypoint: /bin/sh
     command:
       - -c
@@ -81,10 +87,16 @@ services:
           geth --datadir=/root/.ethereum init /genesis.json
         fi
         exec geth --datadir=/root/.ethereum \
-          --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* \
-          --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin \
-          --cache=1024 --syncmode=full --verbosity=3 \
-          --identity=Alice --networkid=31337
+          --http --http.addr=0.0.0.0 --http.port=8545 \
+          --http.api=eth,web3,net,admin,debug,clique,miner --http.vhosts=* --http.corsdomain=* \
+          --ws --ws.addr=0.0.0.0 --ws.port=8546 \
+          --ws.api=eth,web3,net,admin,clique,miner \
+          --cache=1024 --syncmode=full --verbosity=4 \
+          --identity=Alice --networkid=31337 --nodiscover \
+          --miner.etherbase=0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A \
+          --unlock=0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A \
+          --password=/.geth-empty-password \
+          --allow-insecure-unlock
     
     # Restart policy
     restart: unless-stopped # Restart if exits unexpectedly, unless manually stopped
@@ -111,7 +123,7 @@ services:
   # BOB - Validator Node #2 (Geth)
   # ========================================================
   bob:
-    image: ethereum/client-go:latest
+    image: ethereum/client-go:v1.13.14 # Use stable Geth v1.13.x with Clique support
     container_name: benchy-bob
     
     networks:
@@ -138,6 +150,8 @@ services:
     
     volumes:
       - ./config/genesis.json:/genesis.json:ro
+      - ./config/keystores:/root/.ethereum/keystore:ro
+      - ./.geth-empty-password:/.geth-empty-password:ro
       - bob-data:/root/.ethereum
     
     entrypoint: /bin/sh
@@ -148,10 +162,16 @@ services:
           geth --datadir=/root/.ethereum init /genesis.json
         fi
         exec geth --datadir=/root/.ethereum \
-          --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* \
-          --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin \
-          --cache=1024 --syncmode=full --verbosity=3 \
-          --identity=Bob --networkid=31337
+          --http --http.addr=0.0.0.0 --http.port=8545 \
+          --http.api=eth,web3,net,admin,debug,clique,miner --http.vhosts=* --http.corsdomain=* \
+          --ws --ws.addr=0.0.0.0 --ws.port=8546 \
+          --ws.api=eth,web3,net,admin,clique,miner \
+          --cache=1024 --syncmode=full --verbosity=4 \
+          --identity=Bob --networkid=31337 --nodiscover \
+          --miner.etherbase=0x1563915e194D8CfBA1943570603F7606A3115508 \
+          --unlock=0x1563915e194D8CfBA1943570603F7606A3115508 \
+          --password=/.geth-empty-password \
+          --allow-insecure-unlock
     
     restart: unless-stopped
     
@@ -199,7 +219,7 @@ services:
       NETHERMIND_INITCONFIG_ISSTAKING: "true" # This node validates in Clique
       
       # Clique validator configuration
-      NETHERMIND_CONSENSUS_MINERADDRESS: "0x3234567890123456789012345678901234567890" # Cassandra's address
+      NETHERMIND_CONSENSUS_MINERADDRESS: "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB" # Cassandra's address
       NETHERMIND_CONSENSUS_BLOCKREWARD: "1500000000000000000" # 1.5 ETH per block
       
       # HTTP RPC configuration
@@ -244,7 +264,7 @@ services:
   # DRISS - Non-Validator Node #1 (Geth)
   # ========================================================
   driss:
-    image: ethereum/client-go:latest
+    image: ethereum/client-go:v1.13.14 # Use stable Geth v1.13.x with Clique support
     container_name: benchy-driss
     
     networks:
@@ -280,7 +300,13 @@ services:
         if [ ! -d /root/.ethereum/geth ]; then
           geth --datadir=/root/.ethereum init /genesis.json
         fi
-        exec geth --datadir=/root/.ethereum --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin --cache=1024 --syncmode=full --verbosity=3 --identity=Driss --networkid=31337
+        # Non-validator node joining the private network
+        # Will discover other nodes with same networkid
+        exec geth --datadir=/root/.ethereum \
+          --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* \
+          --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin \
+          --cache=1024 --syncmode=full --verbosity=3 \
+          --identity=Driss --networkid=31337 --http.corsdomain="*"
     
     restart: unless-stopped
     
@@ -304,7 +330,7 @@ services:
   # ELENA - Non-Validator Node #2 (Geth)
   # ========================================================
   elena:
-    image: ethereum/client-go:latest
+    image: ethereum/client-go:v1.13.14 # Use stable Geth v1.13.x with Clique support
     container_name: benchy-elena
     
     networks:
@@ -340,7 +366,13 @@ services:
         if [ ! -d /root/.ethereum/geth ]; then
           geth --datadir=/root/.ethereum init /genesis.json
         fi
-        exec geth --datadir=/root/.ethereum --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin --cache=1024 --syncmode=full --verbosity=3 --identity=Elena --networkid=31337
+        # Non-validator node joining the private network
+        # Will discover other nodes with same networkid
+        exec geth --datadir=/root/.ethereum \
+          --http --http.addr=0.0.0.0 --http.port=8545 --http.api=eth,web3,net,admin,debug --http.vhosts=* \
+          --ws --ws.addr=0.0.0.0 --ws.port=8546 --ws.api=eth,web3,net,admin \
+          --cache=1024 --syncmode=full --verbosity=3 \
+          --identity=Elena --networkid=31337 --http.corsdomain="*"
     
     restart: unless-stopped
     

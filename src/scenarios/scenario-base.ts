@@ -57,7 +57,7 @@ export abstract class ScenarioBase {
 
   /**
    * Send a transaction and return the tx hash
-   * Uses ethers.js to call eth_sendTransaction
+   * Creates a wallet from private key and signs the transaction locally
    */
   protected async sendTransaction(
     rpcUrl: string,
@@ -66,16 +66,39 @@ export abstract class ScenarioBase {
     try {
       const provider = new ethers.JsonRpcProvider(rpcUrl);
 
-      // Convert ETH to wei if needed
-      let txObj: Record<string, any> = { ...tx };
-      if (tx.value) {
-        txObj.value = ethers.parseEther(tx.value);
+      // Find the node config to get the private key for the sender
+      const senderNode = this.network.find((n) => n.address === tx.from);
+
+      if (!senderNode) {
+        throw new Error(`Cannot find node for address ${tx.from}`);
       }
 
-      // Send via JSON-RPC
-      const response = await provider.send("eth_sendTransaction", [txObj]);
-      this.logger.debug(`Transaction sent: ${response}`);
-      return response;
+      // Create wallet from private key
+      const wallet = new ethers.Wallet(senderNode.privateKey, provider);
+
+      // Convert ETH to wei
+      const weiValue = tx.value ? ethers.parseEther(tx.value) : BigInt(0);
+
+      // Get gas price from network
+      const feeData = await provider.getFeeData();
+      const gasPrice = tx.gasPrice
+        ? BigInt(tx.gasPrice)
+        : feeData.gasPrice || BigInt(1000000000);
+
+      // Build transaction object
+      const txObj = {
+        to: tx.to,
+        value: weiValue,
+        gasLimit: tx.gas ? BigInt(tx.gas) : BigInt("21000"),
+        gasPrice: gasPrice,
+        data: tx.data || "0x",
+      };
+
+      // Sign and send transaction
+      const txResponse = await wallet.sendTransaction(txObj);
+      const txHash = txResponse.hash;
+      this.logger.debug(`Transaction sent: ${txHash}`);
+      return txHash;
     } catch (error) {
       this.logger.error(`Failed to send transaction: ${error}`);
       throw error;

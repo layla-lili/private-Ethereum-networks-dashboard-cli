@@ -24,7 +24,7 @@ interface GenesisConfig {
     eip158Block: number;
     istanbul?: object;
     clique: CliqueConfig;
-    terminalTotalDifficulty: number;
+    terminalTotalDifficulty?: number; // Optional - not needed for pure PoA
   };
   difficulty: string;
   gasLimit: string;
@@ -70,7 +70,8 @@ export function generateGenesisConfig(): GenesisConfig {
         period: NETWORK_CONFIG.clique.period,
         epoch: NETWORK_CONFIG.clique.epoch,
       },
-      terminalTotalDifficulty: 999999999999999999, // Set to unreachable value - Clique stays active forever
+      // Don't include terminalTotalDifficulty for pure PoA networks
+      // Setting any value causes Geth to transition to PoS/Beacon mode
     },
     difficulty: NETWORK_CONFIG.difficulty,
     gasLimit: NETWORK_CONFIG.gasLimit,

@@ -45,7 +45,24 @@ export interface ScenarioResult {
     // Scenario 2: Continuous transfers
     totalTransfers?: number;
     transfers?: TransactionInfo[];
-    balanceChanges?: BalanceChange[];
+    balanceChanges?: Array<{
+      transfer: number;
+      aliceBefore: string;
+      aliceAfter: string;
+      aliceDelta: string;
+      bobBefore: string;
+      bobAfter: string;
+      bobDelta: string;
+    }>;
+    initialBalances?: { [address: string]: string };
+    finalBalances?: { [address: string]: string };
+    totalTransferred?: string;
+    aliceTotalDelta?: string;
+    bobTotalDelta?: string;
+    verification?: {
+      aliceCorrect?: boolean;
+      bobCorrect?: boolean;
+    };
 
     // Scenario 3: ERC20 deployment
     contractAddress?: string;
