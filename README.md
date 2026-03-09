@@ -837,11 +837,11 @@ Follow [TESTING.md](TESTING.md) for comprehensive manual testing procedures incl
 - [x] Node info collection (`infos` command)
 
 ### Phase 2: Monitoring (Weeks 2-3)
-- [ ] Block tracker
-- [ ] Peer discovery visualization
-- [ ] Balance tracker
-- [ ] Mempool monitoring
-- [ ] CPU/memory metrics via docker stats
+- [x] Block tracker
+- [x] Peer discovery visualization
+- [x] Balance tracker
+- [x] Mempool monitoring
+- [x] CPU/memory metrics via docker stats
 
 ### Phase 3: Scenarios (Weeks 3-4)
 - [ ] Scenario 1: Network initialization
