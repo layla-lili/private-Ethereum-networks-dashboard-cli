@@ -1,8 +1,8 @@
 import { logger } from "../../utils/logger";
 import { Scenario1 } from "../../scenarios/scenario-1";
 import { Scenario2 } from "../../scenarios/scenario-2";
-import { Scenario3 } from "../../scenarios/scenario-3";
-import { Scenario4 } from "../../scenarios/scenario-4";
+import { Scenario3 } from "../../scenarios/scenario-3-erc20";
+import { Scenario4 } from "../../scenarios/scenario-4-cancel";
 import { ethers } from "ethers";
 import { exec } from "child_process";
 import { promisify } from "util";
@@ -11,9 +11,9 @@ const execAsync = promisify(exec);
 
 const SCENARIO_DESCRIPTIONS = {
   1: "Network Initialization & Validator Rewards",
-  2: "Continuous Transfers (Alice → Bob)",
+  2: "Continuous Transfers (Alice → Bob every 10s)",
   3: "ERC20 Smart Contract Deployment",
-  4: "Transaction Race Condition",
+  4: "Transaction Cancellation via Nonce Replacement",
 };
 
 const RPC = {

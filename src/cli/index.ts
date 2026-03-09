@@ -4,7 +4,7 @@ import { Command } from "commander";
 import { launchNetworkCommand } from "./commands/launch";
 import { infosCommand } from "./commands/infos";
 import { scenarioCommand } from "./commands/scenario";
-import { failureCommand } from "./commands/failure";
+import { temporaryFailureCommand } from "./commands/temporary-failure";
 import { stopCommand } from "./commands/stop";
 import { logsCommand } from "./commands/logs";
 import { logger } from "../utils/logger";
@@ -45,7 +45,8 @@ program
 program
   .command("temporary-failure <nodeName>")
   .description("Stop a node for 40 seconds and restart it")
-  .action(failureCommand);
+  .option("--quiet", "Skip status monitoring")
+  .action(temporaryFailureCommand);
 
 program
   .command("stop")

@@ -41,6 +41,7 @@
     "dockerode": "^4.0.2",
     "dotenv": "^16.3.1",
     "ethers": "^6.9.1",
+    "solc": "^0.8.23",
     "table": "^6.8.1"
   },
   "devDependencies": {
