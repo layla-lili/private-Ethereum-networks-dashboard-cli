@@ -12,10 +12,7 @@ import { ethers } from "ethers";
 import { NETWORK_NODES } from "../network/network-config";
 import { ScenarioBase } from "./scenario-base";
 import { ScenarioResult } from "./scenario-types";
-import {
-  compileContract,
-  encodeConstructorParams,
-} from "../utils/contract-compiler";
+import { compileContract } from "../utils/contract-compiler";
 
 export class Scenario3 extends ScenarioBase {
   async run(): Promise<ScenarioResult> {
@@ -47,22 +44,42 @@ export class Scenario3 extends ScenarioBase {
       // STEP 2: Deploy contract
       this.logger.info("Step 2: Deploying contract with 3000 tokens...");
 
-      // Encode constructor parameter (3000)
-      const constructorParams = encodeConstructorParams(compiled.abi, [3000]);
-      const deploymentData = "0x" + compiled.bytecode + constructorParams;
-
       // Create wallet and send contract creation tx
       const wallet = new ethers.Wallet(cassandra.privateKey, aliceProvider);
       const feeData = await aliceProvider.getFeeData();
       const gasPrice = feeData.gasPrice || BigInt(1000000000);
 
-      const deployTx = await wallet.sendTransaction({
-        data: deploymentData,
-        gasLimit: BigInt("500000"), // Increased for contract deployment
-        gasPrice: gasPrice,
-      });
+      const factory = new ethers.ContractFactory(
+        compiled.abi,
+        "0x" + compiled.bytecode,
+        wallet,
+      );
 
-      const deploymentTxHash = deployTx.hash;
+      let deployGasLimit = BigInt(6000000);
+      try {
+        const deployTxReq = await factory.getDeployTransaction(3000);
+        const estimated = await aliceProvider.estimateGas({
+          from: cassandra.address,
+          data: deployTxReq.data,
+        });
+        deployGasLimit = (estimated * BigInt(130)) / BigInt(100);
+      } catch {
+        // Keep fallback gas limit when estimation is unavailable.
+      }
+
+      const contract = (await factory.deploy(3000, {
+        gasLimit: deployGasLimit,
+        gasPrice,
+      })) as unknown as ethers.Contract;
+
+      const deploymentTx = contract.deploymentTransaction();
+      if (!deploymentTx) {
+        throw new Error(
+          "No deployment transaction returned by ContractFactory",
+        );
+      }
+
+      const deploymentTxHash = deploymentTx.hash;
       this.logger.info(`  Deployment TX: ${deploymentTxHash}`);
       this.logger.info(
         "  ⏳ Waiting for contract deployment (up to 3 minutes)...",
@@ -73,7 +90,13 @@ export class Scenario3 extends ScenarioBase {
         deploymentTxHash,
         180000,
       );
-      const contractAddress = deployReceipt.contractAddress;
+      if (deployReceipt.status !== 1) {
+        throw new Error(
+          `Contract deployment transaction reverted (status=0, gasUsed=${deployReceipt.gasUsed})`,
+        );
+      }
+
+      const contractAddress = await contract.getAddress();
 
       if (!contractAddress) {
         throw new Error("Contract deployment failed - no address returned");
@@ -85,19 +108,14 @@ export class Scenario3 extends ScenarioBase {
       // STEP 3: Mint 1000 tokens to Driss
       this.logger.info("Step 3: Minting 1000 BY tokens to Driss...");
 
-      // Create contract interface for mint function
-      const iface = new ethers.Interface(compiled.abi);
-      const mintToDrissTxData = iface.encodeFunctionData("mint", [
+      const mintDrissTx = await contract.mint(
         driss.address,
         ethers.parseEther("1000"),
-      ]);
-
-      const mintDrissTx = await wallet.sendTransaction({
-        to: contractAddress,
-        data: mintToDrissTxData,
-        gasLimit: BigInt("100000"),
-        gasPrice: gasPrice,
-      });
+        {
+          gasLimit: BigInt("200000"),
+          gasPrice,
+        },
+      );
 
       const mintDrissTxHash = mintDrissTx.hash;
       this.logger.info(`  Mint TX: ${mintDrissTxHash}`);
@@ -110,6 +128,12 @@ export class Scenario3 extends ScenarioBase {
         mintDrissTxHash,
         120000,
       );
+      if (mintDrissReceipt.status !== 1) {
+        throw new Error(
+          `Mint to Driss reverted (status=0, gasUsed=${mintDrissReceipt.gasUsed})`,
+        );
+      }
+
       this.logger.success(
         `✓ Minted 1000 BY to Driss in block ${mintDrissReceipt.blockNumber}`,
       );
@@ -117,17 +141,14 @@ export class Scenario3 extends ScenarioBase {
       // STEP 4: Mint 1000 tokens to Elena
       this.logger.info("Step 4: Minting 1000 BY tokens to Elena...");
 
-      const mintToElenaTxData = iface.encodeFunctionData("mint", [
+      const mintElenaTx = await contract.mint(
         elena.address,
         ethers.parseEther("1000"),
-      ]);
-
-      const mintElenaTx = await wallet.sendTransaction({
-        to: contractAddress,
-        data: mintToElenaTxData,
-        gasLimit: BigInt("100000"),
-        gasPrice: gasPrice,
-      });
+        {
+          gasLimit: BigInt("200000"),
+          gasPrice,
+        },
+      );
 
       const mintElenaTxHash = mintElenaTx.hash;
       this.logger.info(`  Mint TX: ${mintElenaTxHash}`);
@@ -140,6 +161,12 @@ export class Scenario3 extends ScenarioBase {
         mintElenaTxHash,
         120000,
       );
+      if (mintElenaReceipt.status !== 1) {
+        throw new Error(
+          `Mint to Elena reverted (status=0, gasUsed=${mintElenaReceipt.gasUsed})`,
+        );
+      }
+
       this.logger.success(
         `✓ Minted 1000 BY to Elena in block ${mintElenaReceipt.blockNumber}`,
       );
@@ -147,46 +174,31 @@ export class Scenario3 extends ScenarioBase {
       // STEP 5: Verify token balances
       this.logger.info("Step 5: Verifying token balances...");
 
-      // First, verify the contract has code at the address
-      const codeAtAddress = await aliceProvider.getCode(contractAddress);
+      // First, verify the contract has code at the address.
+      // On fresh/private chains this can lag briefly after receipt, so retry a few times.
+      let codeAtAddress = "0x";
+      for (let attempt = 0; attempt < 10; attempt++) {
+        codeAtAddress = await aliceProvider.getCode(contractAddress);
+        if (codeAtAddress !== "0x") {
+          break;
+        }
+        await this.sleep(1500);
+      }
+
       if (codeAtAddress === "0x") {
         throw new Error(
-          `No contract code found at ${contractAddress} - deployment may have failed`,
+          `No contract code found at ${contractAddress} after retries - deployment may have failed or node may be unsynced`,
         );
       }
 
       // Query balances via call to balanceOf function
-      const balanceOfData = iface.encodeFunctionData("balanceOf", [
-        driss.address,
-      ]);
-
-      const drissBalanceResult = await aliceProvider.call({
-        to: contractAddress,
-        data: balanceOfData,
-      });
-
       let drissBalanceEth = "1000"; // Default from mint
       let elenaBalanceEth = "1000"; // Default from mint
       let balanceVerified = false;
 
-      if (drissBalanceResult !== "0x") {
-        // Balance query worked, decode it
-        const drissBalance = iface.decodeFunctionResult(
-          "balanceOf",
-          drissBalanceResult,
-        )[0];
-
-        const balanceOfElenasData = iface.encodeFunctionData("balanceOf", [
-          elena.address,
-        ]);
-        const elenaBalanceResult = await aliceProvider.call({
-          to: contractAddress,
-          data: balanceOfElenasData,
-        });
-        const elenaBalance = iface.decodeFunctionResult(
-          "balanceOf",
-          elenaBalanceResult,
-        )[0];
+      try {
+        const drissBalance = await contract.balanceOf(driss.address);
+        const elenaBalance = await contract.balanceOf(elena.address);
 
         drissBalanceEth = ethers.formatEther(drissBalance as bigint);
         elenaBalanceEth = ethers.formatEther(elenaBalance as bigint);
@@ -202,7 +214,7 @@ export class Scenario3 extends ScenarioBase {
           this.logger.success("✓ All token balances verified!");
           balanceVerified = true;
         }
-      } else {
+      } catch {
         this.logger.warn("⚠️ balanceOf query returned empty data");
         this.logger.info(
           "✓ Using minting transaction confirmation as proof of token allocation",

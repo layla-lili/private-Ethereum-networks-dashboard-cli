@@ -22,7 +22,12 @@ interface GenesisConfig {
     eip150Block: number;
     eip155Block: number;
     eip158Block: number;
-    istanbul?: object;
+    byzantiumBlock: number;
+    constantinopleBlock: number;
+    petersburgBlock: number;
+    istanbulBlock: number;
+    berlinBlock: number;
+    londonBlock: number;
     clique: CliqueConfig;
     terminalTotalDifficulty?: number; // Optional - not needed for pure PoA
   };
@@ -66,6 +71,12 @@ export function generateGenesisConfig(): GenesisConfig {
       eip150Block: 0,
       eip155Block: 0,
       eip158Block: 0,
+      byzantiumBlock: 0,
+      constantinopleBlock: 0,
+      petersburgBlock: 0,
+      istanbulBlock: 0,
+      berlinBlock: 0,
+      londonBlock: 0,
       clique: {
         period: NETWORK_CONFIG.clique.period,
         epoch: NETWORK_CONFIG.clique.epoch,

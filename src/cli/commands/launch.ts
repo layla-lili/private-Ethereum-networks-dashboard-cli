@@ -7,12 +7,61 @@ import {
   waitForNetworkHealth,
   displayNetworkStatus,
 } from "../../network/docker-orchestrator";
+import { ethers } from "ethers";
 import path from "path";
 import fs from "fs";
-import { exec } from "child_process";
-import { promisify } from "util";
 
-const execAsync = promisify(exec);
+const RPC = {
+  alice: "http://localhost:8001",
+  bob: "http://localhost:8002",
+};
+
+const DOCKER_HOST = {
+  alice: "alice",
+  bob: "bob",
+};
+
+async function getEnode(rpcUrl: string): Promise<string> {
+  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  const nodeInfo = await provider.send("admin_nodeInfo", []);
+  return nodeInfo.enode;
+}
+
+function toDockerEnode(enode: string, dockerHost: string): string {
+  return enode.replace(/@[^:]+:30303/, `@${dockerHost}:30303`);
+}
+
+async function addPeer(rpcUrl: string, enode: string): Promise<void> {
+  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  await provider.send("admin_addPeer", [enode]);
+}
+
+async function startMining(rpcUrl: string): Promise<void> {
+  const provider = new ethers.JsonRpcProvider(rpcUrl);
+  await provider.send("miner_start", []);
+}
+
+async function sleep(ms: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function bootstrapCliqueValidators(): Promise<void> {
+  const [aliceEnodeRaw, bobEnodeRaw] = await Promise.all([
+    getEnode(RPC.alice),
+    getEnode(RPC.bob),
+  ]);
+
+  const aliceEnodeDocker = toDockerEnode(aliceEnodeRaw, DOCKER_HOST.alice);
+  const bobEnodeDocker = toDockerEnode(bobEnodeRaw, DOCKER_HOST.bob);
+
+  await Promise.all([
+    addPeer(RPC.alice, bobEnodeDocker),
+    addPeer(RPC.bob, aliceEnodeDocker),
+  ]);
+
+  await Promise.all([startMining(RPC.alice), startMining(RPC.bob)]);
+  await sleep(5000);
+}
 
 /**
  * Launch the private Ethereum network
@@ -89,14 +138,8 @@ export async function launchNetworkCommand(options: any) {
     logger.section("Step 6: Bootstrapping Peer Connections");
     logger.info("Establishing peer mesh for consensus...\n");
     try {
-      await execAsync("node connect-peers-fixed.js", {
-        cwd: projectRoot,
-        timeout: 60000,
-      });
+      await bootstrapCliqueValidators();
       logger.success("✓ Peer connections established");
-
-      // Give peers time to establish
-      await new Promise((resolve) => setTimeout(resolve, 5000));
     } catch (error) {
       logger.warn(
         `Peer bootstrap encountered an issue (non-fatal): ${error instanceof Error ? error.message : String(error)}`,

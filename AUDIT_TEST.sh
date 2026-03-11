@@ -88,6 +88,7 @@ print_section "SECTION 2: Network Launch and Status Audit"
 
 echo "Stopping any existing network..."
 benchy stop > /dev/null 2>&1 || true
+docker-compose down -v > /dev/null 2>&1 || true
 sleep 2
 
 echo "Launching network..."
@@ -270,10 +271,10 @@ fi
 sleep 2
 
 # ============================================================================
-# SECTION 5: Scenario 2 - ERC20 Deployment
+# SECTION 5: Scenario 2 - Continuous Transfers
 # ============================================================================
 
-print_section "SECTION 5: Scenario 2 - ERC20 Deployment (10-second Transfers)"
+print_section "SECTION 5: Scenario 2 - Continuous Transfers (10-second Transfers)"
 
 echo "Running Scenario 2..."
 if benchy scenario 2 > /tmp/scenario2_output.txt 2>&1; then
@@ -294,11 +295,11 @@ if benchy scenario 2 > /tmp/scenario2_output.txt 2>&1; then
   
   sleep 3
   
-  # Check for token transfers to Driss and Elena
-  if echo "$SCENARIO2_OUTPUT" | grep -q -i "driss\|elena"; then
-    check_pass "Scenario 2 mentions Driss and Elena"
+  # Check for transfer participants Alice and Bob
+  if echo "$SCENARIO2_OUTPUT" | grep -q -i "alice" && echo "$SCENARIO2_OUTPUT" | grep -q -i "bob"; then
+    check_pass "Scenario 2 mentions Alice and Bob"
   else
-    check_warn "Scenario 2 doesn't clearly mention token transfers"
+    check_warn "Scenario 2 doesn't clearly mention transfer participants"
   fi
 else
   check_fail "Scenario 2 execution failed"
@@ -320,7 +321,11 @@ if benchy scenario 3 > /tmp/scenario3_output.txt 2>&1; then
   echo "$SCENARIO3_OUTPUT"
   echo ""
   
-  check_pass "Scenario 3 executed successfully"
+  if echo "$SCENARIO3_OUTPUT" | grep -q -i "Scenario 3 FAILED\|❌ Scenario 3 failed"; then
+    check_fail "Scenario 3 execution reported failure"
+  else
+    check_pass "Scenario 3 executed successfully"
+  fi
   
   # Check for feedback
   if echo "$SCENARIO3_OUTPUT" | grep -q -i "contract\|deploy\|mint\|erc20\|token"; then
@@ -356,6 +361,12 @@ if benchy scenario 3 > /tmp/scenario3_output.txt 2>&1; then
     check_fail "infos command failed after Scenario 3"
   fi
 else
+  SCENARIO3_OUTPUT=$(cat /tmp/scenario3_output.txt 2>/dev/null || true)
+  if [ -n "$SCENARIO3_OUTPUT" ]; then
+    echo -e "\n${YELLOW}━━ SCENARIO 3 OUTPUT (FAILED) ━━${NC}\n"
+    echo "$SCENARIO3_OUTPUT"
+    echo ""
+  fi
   check_fail "Scenario 3 execution failed"
 fi
 

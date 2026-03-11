@@ -27,11 +27,11 @@ const RPC = {
 };
 
 const DOCKER_IP = {
-  alice: "172.20.0.10",
-  bob: "172.20.0.11",
-  cassandra: "172.20.0.12",
-  driss: "172.20.0.13",
-  elena: "172.20.0.14",
+  alice: "alice",
+  bob: "bob",
+  cassandra: "cassandra",
+  driss: "driss",
+  elena: "elena",
 };
 
 async function getBlockNumber(rpcUrl: string): Promise<number> {
@@ -271,6 +271,11 @@ export async function scenarioCommand(number: string, options: any) {
       logger.error(`✗ Scenario ${scenarioNum} FAILED`);
       if (result.errors && result.errors.length > 0) {
         result.errors.forEach((err: string) => logger.error(`  - ${err}`));
+      }
+
+      // Single-run mode should signal failure to shell scripts/CI.
+      if (!options.update) {
+        process.exit(1);
       }
     }
 

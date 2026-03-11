@@ -37,6 +37,7 @@ export async function compileContract(
         },
       },
       settings: {
+        evmVersion: "paris",
         outputSelection: {
           "*": {
             "*": ["abi", "evm.bytecode"],

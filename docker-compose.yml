@@ -2,15 +2,10 @@
 # This file orchestrates 5 Ethereum nodes: Alice, Bob, Cassandra, Driss, Elena
 # 3 validators (Alice, Bob, Cassandra) + 2 non-validators (Driss, Elena)
 
-version: "3.8" # Docker Compose version - 3.8 is stable and widely compatible
-
 # Define the Docker network that all nodes will use
 networks:
   benchy-network:
     driver: bridge # Bridge network allows containers to communicate by name
-    ipam:
-      config:
-        - subnet: 172.20.0.0/16 # Custom subnet for predictable IPs (optional but helpful)
 
 # Define persistent volumes for blockchain data
 # Each node needs its own volume to store the blockchain state
@@ -36,8 +31,7 @@ services:
     
     # Network configuration
     networks:
-      benchy-network:
-        ipv4_address: 172.20.0.10 # Fixed IP for predictable peering
+      - benchy-network
     
     # Port mappings (host:container)
     ports:
@@ -127,8 +121,7 @@ services:
     container_name: benchy-bob
     
     networks:
-      benchy-network:
-        ipv4_address: 172.20.0.11
+      - benchy-network
     
     ports:
       - "8542:30303"
@@ -201,8 +194,7 @@ services:
     container_name: benchy-cassandra
     
     networks:
-      benchy-network:
-        ipv4_address: 172.20.0.12
+      - benchy-network
     
     ports:
       - "8543:30303"
@@ -271,8 +263,7 @@ services:
     container_name: benchy-driss
     
     networks:
-      benchy-network:
-        ipv4_address: 172.20.0.13
+      - benchy-network
     
     ports:
       - "8544:30303"
@@ -337,8 +328,7 @@ services:
     container_name: benchy-elena
     
     networks:
-      benchy-network:
-        ipv4_address: 172.20.0.14
+      - benchy-network
     
     ports:
       - "8545:30303"

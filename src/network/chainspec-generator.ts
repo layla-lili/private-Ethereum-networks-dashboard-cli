@@ -44,6 +44,12 @@ interface ChainspecConfig {
     eip155Block: number;
     eip158Block: number;
     homesteadBlock: number;
+    byzantiumBlock: number;
+    constantinopleBlock: number;
+    petersburgBlock: number;
+    istanbulBlock: number;
+    berlinBlock: number;
+    londonBlock: number;
   };
   accounts: Record<string, { balance: string; nonce: string }>;
 }
@@ -99,6 +105,12 @@ export function generateChainspec(): ChainspecConfig {
       eip155Block: 0, // Replay protection
       eip158Block: 0, // State clearing
       homesteadBlock: 0, // Homestead rules
+      byzantiumBlock: 0,
+      constantinopleBlock: 0,
+      petersburgBlock: 0,
+      istanbulBlock: 0,
+      berlinBlock: 0,
+      londonBlock: 0,
     },
 
     // Account allocations (same as genesis)
