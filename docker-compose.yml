@@ -208,34 +208,26 @@ services:
       # Core network
       NETHERMIND_INITCONFIG_NETWORKID: "31337"
       NETHERMIND_INITCONFIG_CHAINSPECPATH: "/chainspec.json"
-      
-      # Database
-      NETHERMIND_INITCONFIG_AUTODATABASE: "true"
-      NETHERMIND_INITCONFIG_BASEPATH: "/data"
-      
-      # Mining/Consensus (Clique validator)
-      NETHERMIND_INITCONFIG_ISSTAKING: "true"
-      NETHERMIND_CONSENSUS_MINERADDRESS: "0x5CbDd86a2FA8Dc4bDdd8a8f69dBa48572EeC07FB"
-      NETHERMIND_CONSENSUS_BLOCKREWARD: "1500000000000000000"
-      
+      NETHERMIND_INITCONFIG_BASEDBPATH: "/data"
+      NETHERMIND_INITCONFIG_DISCOVERYENABLED: "false"
+
       # RPC configuration
       NETHERMIND_JSONRPCCONFIG_ENABLED: "true"
       NETHERMIND_JSONRPCCONFIG_HOST: "0.0.0.0"
       NETHERMIND_JSONRPCCONFIG_PORT: "8545"
-      NETHERMIND_JSONRPCCONFIG_ENABLEDMETHODS: "eth,web3,net,admin,debug,miner"
-      
-      # Network settings
-      NETHERMIND_INITCONFIG_NODEDESCRIPTION: "Cassandra"
-      NETHERMIND_INITCONFIG_DISCOVERYPORT: "30303"
-      NETHERMIND_INITCONFIG_P2PPORT: "30303"
-      
-      # Sync settings
-      NETHERMIND_INITCONFIG_SYNCMODE: "Full"
-      NETHERMIND_INITCONFIG_DOWNLOADER_TOPBATCHES: "64"
-      
-      # Logging
-      NETHERMIND_INITCONFIG_LOG_FILE: "/data/nethermind.log"
-      NETHERMIND_INITCONFIG_LOG_FILE_PATH: "/data"
+      # Keep Admin enabled for bootstrapPeerMesh admin_addPeer calls
+      NETHERMIND_JSONRPCCONFIG_ENABLEDMODULES: "Eth,Web3,Net,Admin,Debug,Clique"
+
+      # P2P settings
+      NETHERMIND_NETWORKCONFIG_P2PPORT: "30303"
+      NETHERMIND_NETWORKCONFIG_DISCOVERYPORT: "30303"
+
+      # Clique PoA is pre-merge for this private network
+      NETHERMIND_MERGECONFIG_ENABLED: "false"
+
+      # Private Clique chain should not use mainnet fast/snap sync pivots
+      NETHERMIND_SYNCCONFIG_FASTSYNC: "false"
+      NETHERMIND_SYNCCONFIG_SNAPSYNC: "false"
     
     restart: unless-stopped
     

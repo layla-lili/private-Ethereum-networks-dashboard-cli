@@ -38,8 +38,17 @@ export interface NetworkStatus {
   nodeCount: number;
   healthyNodes: number;
   allSynced: boolean;
+  minBlockNumber: number;
+  maxBlockNumber: number;
+  blockSpread: number;
   nodes: NodeStatus[];
   timestamp: Date;
+}
+
+interface ConvergenceOptions {
+  maxBlockSpread: number;
+  minBlockNumber: number;
+  minPeersByNode: Record<string, number>;
 }
 
 /**
@@ -386,6 +395,12 @@ export async function checkNetworkHealth(): Promise<NetworkStatus> {
     .filter((n) => n.blockNumber !== undefined)
     .map((n) => n.blockNumber as number);
 
+  const minBlockNumber =
+    blockNumbers.length > 0 ? Math.min(...blockNumbers) : 0;
+  const maxBlockNumber =
+    blockNumbers.length > 0 ? Math.max(...blockNumbers) : 0;
+  const blockSpread = maxBlockNumber - minBlockNumber;
+
   // All nodes synced if they have the same block number
   const allSynced =
     blockNumbers.length > 0 && blockNumbers.every((b) => b === blockNumbers[0]);
@@ -395,9 +410,77 @@ export async function checkNetworkHealth(): Promise<NetworkStatus> {
     nodeCount: nodes.length,
     healthyNodes,
     allSynced,
+    minBlockNumber,
+    maxBlockNumber,
+    blockSpread,
     nodes,
     timestamp: new Date(),
   };
+}
+
+function hasRequiredPeerConnectivity(
+  status: NetworkStatus,
+  minPeersByNode: Record<string, number>,
+): boolean {
+  return status.nodes.every((node) => {
+    const required = minPeersByNode[node.name] ?? 0;
+    const peers = node.peerCount ?? 0;
+    return peers >= required;
+  });
+}
+
+/**
+ * Wait for strict network convergence: all nodes healthy, peers connected,
+ * and block heights within an acceptable spread.
+ */
+export async function waitForNetworkConvergence(
+  maxWaitTime: number = 180000,
+  options?: Partial<ConvergenceOptions>,
+): Promise<boolean> {
+  const startTime = Date.now();
+  const checkInterval = 5000;
+  const defaults: ConvergenceOptions = {
+    maxBlockSpread: 2,
+    minBlockNumber: 1,
+    minPeersByNode: {
+      alice: 2,
+      bob: 2,
+      cassandra: 2,
+      driss: 1,
+      elena: 1,
+    },
+  };
+  const cfg = { ...defaults, ...options };
+
+  while (Date.now() - startTime < maxWaitTime) {
+    const status = await checkNetworkHealth();
+    const peersOk = hasRequiredPeerConnectivity(status, cfg.minPeersByNode);
+    const blocksOk =
+      status.maxBlockNumber >= cfg.minBlockNumber &&
+      status.blockSpread <= cfg.maxBlockSpread;
+
+    if (status.healthyNodes === 5 && peersOk && blocksOk) {
+      logger.success(
+        "Network converged: peers connected and block heights aligned",
+      );
+      return true;
+    }
+
+    logger.info(
+      `Convergence check... healthy ${status.healthyNodes}/5, height ${status.minBlockNumber}-${status.maxBlockNumber} (spread ${status.blockSpread})`,
+    );
+    const peerSummary = status.nodes
+      .map((n) => `${n.name}:${n.peerCount ?? 0}`)
+      .join(", ");
+    logger.info(`Peer counts: ${peerSummary}`);
+
+    await new Promise((resolve) => setTimeout(resolve, checkInterval));
+  }
+
+  logger.error(
+    `Network convergence timed out after ${maxWaitTime / 1000} seconds`,
+  );
+  return false;
 }
 
 /**

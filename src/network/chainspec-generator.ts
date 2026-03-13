@@ -7,7 +7,7 @@
  */
 
 import { generateGenesisConfig } from "./genesis-generator";
-import { NETWORK_NODES, getValidators } from "./network-config";
+import { NETWORK_NODES } from "./network-config";
 import { writeGenesisFile, getConfigPath } from "../utils/file-utils";
 import { logger } from "../utils/logger";
 
@@ -18,12 +18,10 @@ interface ChainspecConfig {
   name: string;
   dataDir: string;
   engine: {
-    clique?: {
-      epoch: number;
-      period: number;
-      validators?: {
-        safeContract?: null;
-        list: string[];
+    Clique?: {
+      params: {
+        period: number;
+        epoch: number;
       };
     };
   };
@@ -40,16 +38,19 @@ interface ChainspecConfig {
     accountStartNonce: string;
     chainId: number;
     networkId: number;
-    eip150Block: number;
-    eip155Block: number;
-    eip158Block: number;
-    homesteadBlock: number;
-    byzantiumBlock: number;
-    constantinopleBlock: number;
-    petersburgBlock: number;
-    istanbulBlock: number;
-    berlinBlock: number;
-    londonBlock: number;
+    maximumExtraDataSize: string;
+    // Nethermind uses "Transition" suffix with hex block numbers, not "Block" suffix
+    homesteadTransition: string;
+    eip150Transition: string;
+    eip155Transition: string;
+    eip158Transition: string;
+    byzantiumTransition: string;
+    constantinopleTransition: string;
+    petersburgTransition: string;
+    istanbulTransition: string;
+    berlinTransition: string;
+    eip1559Transition: string;
+    daoHardforkTransition: string;
   };
   accounts: Record<string, { balance: string; nonce: string }>;
 }
@@ -57,28 +58,24 @@ interface ChainspecConfig {
 /**
  * Generate Nethermind chainspec from our genesis configuration
  */
-export function generateChainspec(): ChainspecConfig {
-  const genesis = generateGenesisConfig();
-  const validators = getValidators();
-
-  // Convert validator addresses from hex string to "0x" prefixed format
-  const validatorList = validators.map((v) => `0x${v.address}`);
+export function generateChainspec(genesisInput?: any): ChainspecConfig {
+  const genesis = genesisInput ?? generateGenesisConfig();
 
   /**
    * Chainspec structure for Nethermind + Clique
+   * Nethermind requires PascalCase engine key "Clique" and params nested under "params".
+   * Validators are encoded in genesis extraData — no separate list needed here.
    */
   const chainspec: ChainspecConfig = {
     name: "benchy",
     dataDir: "benchy", // Nethermind node directory name
 
-    // Engine configuration for clique consensus
+    // Engine configuration for Clique consensus (Nethermind PascalCase format)
     engine: {
-      clique: {
-        epoch: 30000, // How often to recalculate signers
-        period: 2, // Seconds between blocks
-        validators: {
-          safeContract: null, // No contract-based validators
-          list: validatorList, // Initial signer list
+      Clique: {
+        params: {
+          period: 2, // Seconds between blocks
+          epoch: 30000, // How often to recalculate signers
         },
       },
     },
@@ -99,18 +96,24 @@ export function generateChainspec(): ChainspecConfig {
       accountStartNonce: "0x0",
       chainId: 31337, // Must match genesis
       networkId: 31337, // Must match genesis
+      // Clique blocks include 32-byte vanity + 65-byte signature = 97 bytes (0x61).
+      maximumExtraDataSize: "0x61",
 
-      // EIP activation blocks (all at 0 = active from start)
-      eip150Block: 0, // Gas cost changes
-      eip155Block: 0, // Replay protection
-      eip158Block: 0, // State clearing
-      homesteadBlock: 0, // Homestead rules
-      byzantiumBlock: 0,
-      constantinopleBlock: 0,
-      petersburgBlock: 0,
-      istanbulBlock: 0,
-      berlinBlock: 0,
-      londonBlock: 0,
+      // Nethermind requires "Transition" suffix with hex block numbers (not Geth's "Block" suffix)
+      // This ensures hardfork activation (especially London/EIP-1559) matches Geth's genesis
+      homesteadTransition: "0x0",
+      eip150Transition: "0x0",
+      eip155Transition: "0x0",
+      eip158Transition: "0x0",
+      byzantiumTransition: "0x0",
+      constantinopleTransition: "0x0",
+      petersburgTransition: "0x0",
+      istanbulTransition: "0x0",
+      berlinTransition: "0x0",
+      eip1559Transition: "0x0", // Critical: activates EIP-1559 baseFeePerGas in genesis header
+      // Disable DAO hardfork logic for this private Clique network.
+      // Without this, Nethermind may reject Clique block extraData (>32 bytes).
+      daoHardforkTransition: "0x7fffffffffffffff",
     },
 
     // Account allocations (same as genesis)
@@ -174,14 +177,8 @@ export function logChainspecInfo(): void {
   logger.info(`Network ID: ${chainspec.params.networkId}`);
 
   logger.section("Clique Consensus");
-  logger.info(`Period: ${chainspec.engine.clique?.period} seconds`);
-  logger.info(`Epoch: ${chainspec.engine.clique?.epoch} blocks`);
-  logger.info(
-    `Validators: ${chainspec.engine.clique?.validators?.list.length}`,
-  );
-  chainspec.engine.clique?.validators?.list.forEach((addr) => {
-    logger.info(`  • ${addr}`);
-  });
+  logger.info(`Period: ${chainspec.engine.Clique?.params.period} seconds`);
+  logger.info(`Epoch: ${chainspec.engine.Clique?.params.epoch} blocks`);
 
   logger.section("Genesis Block");
   logger.info(`Timestamp: ${chainspec.genesis.timestamp}`);

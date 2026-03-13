@@ -5,34 +5,81 @@ import { getConfigPath, writeGenesisFile } from "../../utils/file-utils";
 import {
   startNetwork,
   waitForNetworkHealth,
+  waitForNetworkConvergence,
   displayNetworkStatus,
 } from "../../network/docker-orchestrator";
 import { ethers } from "ethers";
 import path from "path";
 import fs from "fs";
 
-const RPC = {
+const RPCS: Record<string, string> = {
   alice: "http://localhost:8001",
   bob: "http://localhost:8002",
+  cassandra: "http://localhost:8003",
+  driss: "http://localhost:8004",
+  elena: "http://localhost:8005",
 };
 
-const DOCKER_HOST = {
+const DOCKER_HOST: Record<string, string> = {
   alice: "alice",
   bob: "bob",
+  cassandra: "cassandra",
+  driss: "driss",
+  elena: "elena",
 };
 
-async function getEnode(rpcUrl: string): Promise<string> {
+const VALIDATORS = ["alice", "bob", "cassandra"];
+const GETH_VALIDATORS = ["alice", "bob"];
+const NON_VALIDATORS = ["driss", "elena"];
+const GETH_NODES = ["alice", "bob", "driss", "elena"];
+
+async function getEnode(nodeName: string, rpcUrl: string): Promise<string> {
   const provider = new ethers.JsonRpcProvider(rpcUrl);
-  const nodeInfo = await provider.send("admin_nodeInfo", []);
-  return nodeInfo.enode;
+
+  // Nethermind commonly exposes net_localEnode while Admin namespace may be disabled.
+  if (nodeName === "cassandra") {
+    const enode = await provider.send("net_localEnode", []);
+    if (!enode || typeof enode !== "string") {
+      throw new Error(`Could not resolve enode for ${rpcUrl}`);
+    }
+    return enode;
+  }
+
+  try {
+    const nodeInfo = await provider.send("admin_nodeInfo", []);
+    if (nodeInfo?.enode) {
+      return nodeInfo.enode;
+    }
+  } catch {
+    // Fall through to net_localEnode for clients that don't expose admin_nodeInfo.
+  }
+
+  const enode = await provider.send("net_localEnode", []);
+  if (!enode || typeof enode !== "string") {
+    throw new Error(`Could not resolve enode for ${rpcUrl}`);
+  }
+
+  return enode;
 }
 
 function toDockerEnode(enode: string, dockerHost: string): string {
   return enode.replace(/@[^:]+:30303/, `@${dockerHost}:30303`);
 }
 
-async function addPeer(rpcUrl: string, enode: string): Promise<void> {
+async function addPeer(
+  nodeName: string,
+  rpcUrl: string,
+  enode: string,
+): Promise<void> {
   const provider = new ethers.JsonRpcProvider(rpcUrl);
+
+  // Both Geth (admin_addPeer) and Nethermind (admin_addPeer with Admin module enabled)
+  // use admin_addPeer.
+  if (nodeName === "cassandra") {
+    await provider.send("admin_addPeer", [enode]);
+    return;
+  }
+
   await provider.send("admin_addPeer", [enode]);
 }
 
@@ -45,21 +92,69 @@ async function sleep(ms: number): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function bootstrapCliqueValidators(): Promise<void> {
-  const [aliceEnodeRaw, bobEnodeRaw] = await Promise.all([
-    getEnode(RPC.alice),
-    getEnode(RPC.bob),
-  ]);
+async function bootstrapPeerMesh(): Promise<void> {
+  const enodes: Record<string, string> = {};
 
-  const aliceEnodeDocker = toDockerEnode(aliceEnodeRaw, DOCKER_HOST.alice);
-  const bobEnodeDocker = toDockerEnode(bobEnodeRaw, DOCKER_HOST.bob);
+  for (const [name, rpc] of Object.entries(RPCS)) {
+    try {
+      const rawEnode = await getEnode(name, rpc);
+      enodes[name] = toDockerEnode(rawEnode, DOCKER_HOST[name]);
+    } catch (error) {
+      logger.warn(
+        `Could not fetch enode for ${name}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
 
-  await Promise.all([
-    addPeer(RPC.alice, bobEnodeDocker),
-    addPeer(RPC.bob, aliceEnodeDocker),
-  ]);
+  // Connect validators in a full triangle and connect non-validators to all validators.
+  // Prefer driving peer additions from Geth nodes for compatibility.
+  for (const sourceName of GETH_NODES) {
+    const sourceRpc = RPCS[sourceName];
+    const targets = VALIDATORS.includes(sourceName)
+      ? [...VALIDATORS, ...NON_VALIDATORS].filter((n) => n !== sourceName)
+      : VALIDATORS;
 
-  await Promise.all([startMining(RPC.alice), startMining(RPC.bob)]);
+    for (const target of targets) {
+      const targetEnode = enodes[target];
+      if (!targetEnode) {
+        continue;
+      }
+
+      try {
+        await addPeer(sourceName, sourceRpc, targetEnode);
+      } catch (error) {
+        logger.warn(
+          `Peer add failed ${sourceName} -> ${target}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  // Have Cassandra (Nethermind) reach out to all Geth validators.
+  // Now that Admin module is enabled, admin_addPeer works from Cassandra too.
+  for (const target of GETH_VALIDATORS) {
+    const targetEnode = enodes[target];
+    if (!targetEnode) continue;
+    try {
+      await addPeer("cassandra", RPCS["cassandra"], targetEnode);
+    } catch (error) {
+      logger.warn(
+        `Cassandra peer add -> ${target}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  // Start mining explicitly on Geth validators only.
+  for (const validator of GETH_VALIDATORS) {
+    try {
+      await startMining(RPCS[validator]);
+    } catch (error) {
+      logger.warn(
+        `Mining start failed on ${validator}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
   await sleep(5000);
 }
 
@@ -101,7 +196,7 @@ export async function launchNetworkCommand(options: any) {
 
     // Step 2: Generate chainspec.json
     logger.section("Step 2: Generating chainspec.json");
-    const chainspec = generateChainspec();
+    const chainspec = generateChainspec(genesisConfig);
     const chainspecJson = JSON.stringify(chainspec, null, 2);
     const chainspecPath = path.join(configDir, "chainspec.json");
     writeGenesisFile(chainspecJson, chainspecPath);
@@ -116,7 +211,7 @@ export async function launchNetworkCommand(options: any) {
     await startNetwork(projectRoot);
 
     // Step 4: Wait for network health
-    logger.section("Step 4: Waiting for network to be healthy");
+    logger.section("Step 4: Waiting for node RPC health");
     logger.info("Waiting for peer discovery and block synchronization...");
     logger.info("This may take 30-120 seconds...\n");
 
@@ -130,21 +225,37 @@ export async function launchNetworkCommand(options: any) {
       );
     }
 
-    // Step 5: Display network status
-    logger.section("Step 5: Network Status");
-    await displayNetworkStatus();
-
-    // Step 6: Automatically bootstrap peer connections
-    logger.section("Step 6: Bootstrapping Peer Connections");
-    logger.info("Establishing peer mesh for consensus...\n");
+    // Step 5: Automatically bootstrap peer connections
+    logger.section("Step 5: Bootstrapping Full Peer Mesh");
+    logger.info("Establishing validator and non-validator peer topology...\n");
     try {
-      await bootstrapCliqueValidators();
+      await bootstrapPeerMesh();
       logger.success("✓ Peer connections established");
     } catch (error) {
       logger.warn(
         `Peer bootstrap encountered an issue (non-fatal): ${error instanceof Error ? error.message : String(error)}`,
       );
     }
+
+    // Step 6: Wait for strict convergence
+    logger.section("Step 6: Waiting for network convergence");
+    logger.info(
+      "Requiring peer connectivity and aligned block heights before launch completes...\n",
+    );
+
+    const converged = await waitForNetworkConvergence(
+      options.timeout ? options.timeout * 1000 : 180000,
+    );
+
+    if (!converged) {
+      logger.warn(
+        "Network did not fully converge within timeout. Displaying latest status for diagnosis...\n",
+      );
+    }
+
+    // Step 7: Display network status
+    logger.section("Step 7: Network Status");
+    await displayNetworkStatus();
 
     // Final success message
     logger.header("✨ Network Launch Complete!");
