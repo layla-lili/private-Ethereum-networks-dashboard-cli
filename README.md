@@ -103,6 +103,57 @@ NETWORK STATS:
   Consensus:           ✓ SYNCED
 ```
 
+## 🌐 Web Dashboard
+
+Access a beautiful real-time monitoring dashboard at **`blockchain-dashboard.html`** in your project root:
+![Dashboard Image](dashboard.png)
+```bash
+# Simply open in your browser
+open blockchain-dashboard.html
+```
+
+**Dashboard Features:**
+
+- **Real-Time Node Status** - Live view of all 5 nodes with:
+  - Current block height
+  - Peer connections
+  - Sealing status (validator role)
+  - Gas price
+  - Online/Offline indicator
+
+- **⛏️ Real-Time Mining Activity** - Watch validators seal blocks:
+  - **Currently Sealing** - Animated indicator showing active block producer
+  - **Recent Block History** - Last 8 blocks with producer, block number, and timestamp
+  - **Mining Stats**:
+    - Block time (average)
+    - Blocks/minute
+    - Active validators count
+    - Network TPS (transactions per second)
+
+- **📊 Network Topology** - Visual network graph showing:
+  - All 5 nodes positioned in a circle
+  - Peer connections as lines
+  - Node colors (green for validators, orange/pink for observers)
+  - Current block number per node
+  - Online status (bright) vs offline (gray)
+
+- **Dark Professional Theme** - Eye-friendly dark navy/slate aesthetic with:
+  - Glowing validator indicators
+  - Smooth animations
+  - Color-coded node types
+  - Real-time updates every 2 seconds
+
+**How It Works:**
+- Connects directly to node RPC endpoints (ports 8001-8005)
+- Shows which validator is currently sealing each block
+- Tracks block production patterns across all validators
+- Updates automatically every 2 seconds
+- No external dependencies required
+
+![Blockchain Network Dashboard Preview](blockchain-dashboard.html)
+
+
+
 ## 🏗️ Project Structure
 
 ```
